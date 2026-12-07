@@ -1,0 +1,378 @@
+window.__ModuleLoader__.load({
+  id: '@local/coord-bus',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const id = 'coord-bus'
+    const dictionaries = {
+      en: {
+        advisorMode: 'Advisor mode', modeFor: 'Current chat', enterAdvisor: 'Release roles and enter advisor mode', resumeCoord: 'Resume coordination', advisorEffects: 'You can keep chatting and read the board. Automatic board updates pause, and this chat cannot post, acknowledge messages, or claim roles until you resume coordination.', releaseScope: 'Roles to release', releasedScope: 'Roles released', noLeases: 'This chat holds no active role leases.', savedCard: 'Saved handoff card', unsavedCard: 'No saved handoff card', cardScope: 'The next holder gets only that role’s latest saved handoff card. Chat history and unsaved work stay outside the handoff.', resumeScope: 'Resuming restores board updates and coordination actions. Released roles must be claimed again.', modeBusy: 'This chat is working. Wait for the current turn to finish, then retry.', modeLoading: 'Checking session mode…', modeFailed: 'Could not verify this chat’s coordination mode. Refresh before trying again.', modeSaving: 'Updating mode…', advisorEntered: 'Advisor mode is on', coordResumed: 'Coordination resumed', modeStale: 'The active roles changed. Refresh to review them before confirming.', advisorTransfer: 'Choose Resume coordination beside the message box before taking over a role.',
+        panel: 'Coordination board', refresh: 'Refresh', loading: 'Loading…', failed: 'Could not load the board.', forbidden: 'Owner access required.', retry: 'Retry', updated: 'Updated', corrupt: 'Unreadable log entries skipped',
+        actions: 'Recent actions', decisions: 'Current decisions', requests: 'Open requests', actors: 'Active sessions', where: 'To take over a role, open the receiving chat and choose Take over role beside the message box.', empty: 'No entries.', noMatch: 'No matches.', filter: 'Filter loaded entries', shown: 'shown of',
+        notify: 'Message', ask: 'Question', decision: 'Decision', reply: 'Reply', claim: 'Role claimed', release: 'Role released', handoff: 'Role handoff', acked: 'Accepted', blocked: 'Blocked', done: 'Completed', due: 'Due',
+        takeover: 'Take over role', destination: 'Receiving chat', source: 'Previous holder', role: 'Role', choose: 'Select a role', none: 'No roles available to take over.', until: 'Lease active until', ended: 'Lease ended', card: 'Handoff card', noCard: 'No handoff card',
+        confirm: 'Transfer role', liveConfirm: 'Transfer active role', continueWork: 'Start work from the handoff card in this chat', close: 'Close', sending: 'Transferring…', success: 'Role transferred', stale: 'The role has changed. Refresh and select it again.', missing: 'Open a connected main chat and retry. A new draft may need its first message.', transferError: 'Could not verify the transfer. Refresh to check ownership.',
+        requested: 'Continuation requested.', busy: 'This chat is busy. Continue when ready.', unavailable: 'Continuation unavailable.', 'no-card': 'There is no card to continue from.', 'followup-failed': 'Could not start continuation.', 'not-requested': 'Continuation was not requested.', pending: 'Remaining work', redlines: 'Restrictions', backups: 'Backups', live: 'Live state',
+      },
+      zh: {
+        advisorMode: '顾问模式', modeFor: '当前会话', enterAdvisor: '释放角色并进入顾问模式', resumeCoord: '恢复协作', advisorEffects: '你可以继续对话、查阅协调板。会话将暂停接收协调板自动投递，恢复协作后才能发消息、回执和认领角色。', releaseScope: '将释放的角色', releasedScope: '已释放的角色', noLeases: '本会话没有有效的角色租约。', savedCard: '有已保存的交接卡', unsavedCard: '无已保存的交接卡', cardScope: '接手者只会收到该角色最近保存的交接卡。交接范围不包括聊天记录和未保存的工作。', resumeScope: '恢复后可再次接收自动投递、发消息、回执和认领角色。已释放的角色需要重新认领。', modeBusy: '本会话正在工作，请等当前轮次结束后重试。', modeLoading: '正在读取会话模式…', modeFailed: '无法确认本会话的协作模式，请刷新后重试。', modeSaving: '正在切换模式…', advisorEntered: '已进入顾问模式', coordResumed: '已恢复协作', modeStale: '有效角色已变化，请刷新后核对并确认。', advisorTransfer: '请先点击输入框旁的「恢复协作」，再接手角色。',
+        panel: '协调板', refresh: '刷新', loading: '正在读取…', failed: '读取协调板失败。', forbidden: '仅配置所有者可用。', retry: '重试', updated: '更新于', corrupt: '已跳过无法读取的日志条目',
+        actions: '最近动态', decisions: '当前结论', requests: '待答提问', actors: '活跃会话', where: '要接手角色，请打开接收会话，点击输入框旁的「接手角色」。', empty: '暂无记录。', noMatch: '无匹配记录。', filter: '筛选已加载的记录', shown: '条，共',
+        notify: '通知', ask: '提问', decision: '结论', reply: '回复', claim: '认领角色', release: '释放角色', handoff: '交接角色', acked: '已接手', blocked: '被阻塞', done: '已完成', due: '截止',
+        takeover: '接手角色', destination: '接收会话', source: '原持有者', role: '角色', choose: '选择角色', none: '暂无可接手的角色。列表仅显示有交接卡或租约已到期的角色。', until: '当前租约有效至', ended: '租约已结束', card: '交接卡', noCard: '无交接卡',
+        confirm: '确认接手', liveConfirm: '确认接管有效租约', continueWork: '让本会话接手后按交接卡继续工作', close: '关闭', sending: '正在交接…', success: '已接手角色', stale: '角色归属已变化，请刷新后重新选择。', missing: '请打开已连接的主会话后重试。新建的空白会话可能需要先发送第一条消息。', transferError: '无法确认交接结果，请刷新并核对归属。',
+        requested: '已请求继续工作。', busy: '本会话正忙，可稍后继续。', unavailable: '当前无法启动后续工作。', 'no-card': '没有可继续执行的交接卡。', 'followup-failed': '启动后续工作失败。', 'not-requested': '未请求启动后续工作。', pending: '待办', redlines: '限制', backups: '备份', live: '运行状态',
+      },
+    }
+    const css = `
+      .coord-board {box-sizing:border-box;height:100%;overflow:auto;padding:calc(20px + var(--dsh-frame-top-clearance,0px)) clamp(12px,3vw,36px) 24px;color:var(--dsw-alias-label-primary)}
+      .coord-board article {max-width:1080px;margin:auto}.coord-board header,.coord-row,.coord-tools {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+      .coord-board header {justify-content:space-between}.coord-board h1,.coord-board h2,.coord-dialog h2 {margin:0}.coord-board h1 {font-size:23px}.coord-board h2,.coord-dialog h2 {font-size:17px}
+      .coord-board small,.coord-meta {color:var(--dsw-alias-label-secondary)}.coord-board ul {margin:0;padding:0;list-style:none}.coord-board li {padding:6px 0;border-top:1px solid var(--dsw-alias-border-l3)}
+      .coord-board section {min-width:0;margin-top:16px}.coord-board section>header {margin-bottom:6px}.coord-board p,.coord-dialog p {margin:5px 0}.coord-text {white-space:pre-wrap;overflow-wrap:anywhere}.coord-board .coord-row {font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+      .coord-board .coord-text,.coord-dialog {font-size:14px;line-height:1.45}.coord-tools {margin:12px 0}.coord-board input {width:min(100%,23rem)}
+      .coord-board button,.coord-board input,.coord-dialog button {font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3);border-radius:6px;padding:4px 9px;max-width:100%}
+      .coord-button,.coord-dialog button,.coord-board button {cursor:pointer}.coord-button {font-size:12px;white-space:nowrap}.coord-dialog {box-sizing:border-box;width:min(440px,calc(100% - 28px));max-height:85dvh;overflow:auto;border:1px solid var(--dsw-alias-border-l3);border-radius:12px;padding:18px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base,Canvas);overflow-wrap:anywhere}
+      .coord-dialog label {display:block;margin:12px 0 4px}.coord-dialog select {display:block;width:100%;color-scheme:inherit;background-color:var(--dsw-alias-bg-base,Canvas)}.coord-dialog footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}.coord-dialog button:disabled {opacity:.55;cursor:default}.coord-dialog dl {margin:8px 0}.coord-dialog dt {font-weight:600}.coord-dialog dd {margin:0 0 6px;white-space:pre-wrap}
+      .coord-trigger {display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:13px;font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer}
+      .coord-trigger:hover,.coord-trigger[aria-expanded=true],.coord-picker button:hover {background:var(--dsw-alias-interactive-bg-hover)}
+      .coord-trigger:focus-visible,.coord-picker button:focus-visible {outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}
+      .coord-trigger svg {flex:none;width:14px;height:14px}.coord-chevron {color:var(--dsw-alias-label-caption)}.coord-trigger[aria-expanded=true] .coord-chevron {transform:rotate(180deg)}
+      @container (max-width:460px) {.coord-trigger-label {display:none}}
+      .coord-picker {position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(270px,calc(100vw - 16px));padding:4px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);box-shadow:var(--dsw-elevation-prominent);background:var(--dsw-alias-bg-base,Canvas);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px}
+      .coord-picker button {display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 7px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+      .coord-picker button strong {flex:0 1 55%}.coord-picker button span {flex:1 1 45%}
+      .coord-picker-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coord-picker-note {color:var(--dsw-alias-label-secondary);font-size:12px}.coord-picker-status {margin:0;padding:5px 7px}
+      @media(min-width:850px){.coord-grid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px;align-items:start}}
+    `
+
+    function request(endpoint, options = {}) {
+      const carrier = window.__DSH_TRANSPORT__?.fetch || window.fetch.bind(window)
+      return carrier(`api/coord-bus/${endpoint}`, { credentials: 'same-origin', cache: 'no-store', ...options })
+    }
+
+    function useBoard() {
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [loading, setLoading] = React.useState(true)
+      const [revision, refresh] = React.useReducer(value => value + 1, 0)
+      React.useEffect(() => {
+        const controller = new AbortController()
+        async function load() {
+          setLoading(true)
+          setError('')
+          try {
+            const response = await request('board', { signal: controller.signal })
+            if (!response.ok) throw new Error([401, 403].includes(response.status) ? 'forbidden' : 'failed')
+            const data = await response.json()
+            if (!controller.signal.aborted) setSnapshot(data)
+          } catch (err) {
+            if (!controller.signal.aborted) {
+              setSnapshot(null)
+              setError(err.message === 'forbidden' ? 'forbidden' : 'failed')
+            }
+          } finally {
+            if (!controller.signal.aborted) setLoading(false)
+          }
+        }
+        void load()
+        return () => controller.abort()
+      }, [revision])
+      return { snapshot, error, loading, refresh }
+    }
+
+    function BoardIcon({ size }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, 'aria-hidden': true },
+        h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 3 }), h('path', { d: 'M8 9h8M8 12h5M8 15h7', strokeLinecap: 'round' }))
+    }
+
+    function Board({ t, useLocale }) {
+      const language = useLocale(state => state.active)
+      const date = value => value ? new Date(value).toLocaleString(language) : ''
+      const { snapshot, error, loading, refresh } = useBoard()
+      const [filter, setFilter] = React.useState('')
+      const query = filter.trim().toLocaleLowerCase()
+      function section(key) {
+        const { rows, total } = snapshot[key]
+        const matching = rows.filter(row => [row.actor, row.kind, row.kind && t(row.kind), row.target, row.topic, row.role, ...(row.roles || []), row.text, row.task, row.id, row.ref].join(' ').toLocaleLowerCase().includes(query))
+        return h('section', { key }, h('header', null, h('h2', null, t(key)), h('small', null, `${matching.length} ${t('shown')} ${total}`)),
+          key === 'actors' && h('p', { className: 'coord-meta' }, t('where')),
+          matching.length === 0 && h('p', { className: 'coord-meta' }, t(rows.length ? 'noMatch' : 'empty')),
+          h('ul', null, matching.map(row => {
+            const detail = [row.role, ...(row.roles || []), row.topic, row.kind && `#${row.id}`, row.ref && `↳ #${row.ref}`, date(row.at), row.due && `${t('due')} ${date(row.due)}`].filter(Boolean)
+            return h('li', { key: row.id }, h('div', { className: 'coord-row' }, h('strong', null, row.actor), row.target && `→ ${row.target}`, row.kind && t(row.kind)),
+              (row.text || row.task) && h('p', { className: 'coord-text' }, row.text || row.task), h('small', { className: 'coord-text' }, detail.join(' · ')))
+          })))
+      }
+      return h('div', { className: 'coord-board' }, h('style', null, css), h('article', null,
+        h('header', null, h('h1', null, t('panel')), h('button', { type: 'button', disabled: loading, onClick: refresh }, t(error ? 'retry' : 'refresh'))),
+        h('div', { className: 'coord-tools' }, h('input', { type: 'search', value: filter, placeholder: t('filter'), 'aria-label': t('filter'), onChange: e => setFilter(e.target.value) }),
+          h('small', { role: 'status' }, loading ? t('loading') : error ? t(error) : snapshot && `${t('updated')} ${date(snapshot.at)}`)),
+        snapshot && h(React.Fragment, null, snapshot.corrupt > 0 && h('p', null, `${t('corrupt')} (${snapshot.corrupt})`),
+          h('div', { className: 'coord-grid' }, section('decisions'), section('requests'), section('actions'), section('actors')))))
+    }
+
+    function TransferDialog({ sessionId, t, language, close, selected, recipient }) {
+      const dialog = React.useRef(null)
+      const inflight = React.useRef(false)
+      const [continueWork, setContinue] = React.useState(false)
+      const [busy, setBusy] = React.useState(false)
+      const [failure, setFailure] = React.useState('')
+      const [result, setResult] = React.useState(null)
+      React.useEffect(() => {
+        const el = dialog.current
+        el.showModal()
+        return () => el.close()
+      }, [])
+      const live = Date.parse(selected.leaseUntil) > Date.now()
+      async function transfer() {
+        if (inflight.current || failure) return
+        inflight.current = true
+        setBusy(true)
+        try {
+          const response = await request('takeover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, role: selected.role, expectedClaimId: selected.claimId, confirmed: true, continueWork }) })
+          if (!response.ok) {
+            const error = response.status === 409 ? await response.json().catch(() => ({})) : {}
+            setFailure(error?.code === 'advisor' ? 'advisorTransfer' : ({ 401: 'forbidden', 403: 'forbidden', 404: 'missing', 409: 'stale' })[response.status] || 'transferError')
+            return
+          }
+          setResult(await response.json())
+        } catch {
+          setFailure('transferError')
+        } finally {
+          inflight.current = false
+          setBusy(false)
+        }
+      }
+      const title = React.useId()
+      return h('dialog', { ref: dialog, className: 'coord-dialog', 'aria-labelledby': title, onCancel: event => { event.preventDefault(); if (!inflight.current) close() } },
+        h('h2', { id: title }, `${t(result ? 'success' : 'takeover')} · ${selected.role}`),
+        h('p', { className: 'coord-meta' }, `${t('destination')} · ${recipient || sessionId}`),
+        result ? h(React.Fragment, null,
+          h('p', { role: 'status' }, t(result.continuation === 'failed' ? 'followup-failed' : result.continuation || 'not-requested')),
+          result.card && h('details', { open: true }, h('summary', null, t('card')),
+            h('dl', null, ['done', 'pending', 'redlines', 'backups', 'live'].filter(key => result.card[key]).map(key =>
+              h(React.Fragment, { key }, h('dt', null, t(key)), h('dd', null, result.card[key])))))) :
+          h(React.Fragment, null,
+            failure && h('p', { role: 'status' }, t(failure)),
+            h('p', null, `${t('source')} · ${selected.holderName}`),
+            h('p', null, live ? `${t('until')} ${new Date(selected.leaseUntil).toLocaleString(language)}` : t('ended')),
+            h('p', null, t(selected.cardAvailable ? 'card' : 'noCard')),
+            selected.cardAvailable && h('label', null, h('input', { type: 'checkbox', checked: continueWork, disabled: busy || !!failure, onChange: event => setContinue(event.target.checked) }), ' ', t('continueWork'))),
+        h('footer', null, h('button', { type: 'button', disabled: busy, onClick: close, autoFocus: true }, t('close')),
+          !result && !failure && h('button', { type: 'button', disabled: busy, onClick: transfer }, busy ? t('sending') : t(live ? 'liveConfirm' : 'confirm'))))
+    }
+
+    async function readAdvisorState(response, sessionId) {
+      const data = await response.json()
+      if (data?.sessionId !== sessionId || typeof data.advisor !== 'boolean' || !Array.isArray(data.roles) ||
+        !data.roles.every(row => typeof row?.role === 'string' && typeof row.claimId === 'string' && typeof row.cardAvailable === 'boolean')) {
+        throw new Error('modeFailed')
+      }
+      return data
+    }
+
+    function AdvisorDialog({ sessionId, close, onMode, t }) {
+      const dialog = React.useRef(null)
+      const inflight = React.useRef(false)
+      const title = React.useId()
+      const [state, setState] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [saving, setSaving] = React.useState(false)
+      const [changed, setChanged] = React.useState(false)
+      const [revision, refresh] = React.useReducer(value => value + 1, 0)
+      React.useEffect(() => {
+        const el = dialog.current
+        el.showModal()
+        return () => el.close()
+      }, [])
+      React.useEffect(() => {
+        const controller = new AbortController()
+        async function load() {
+          setState(null)
+          setError('')
+          try {
+            const response = await request(`advisor?sessionId=${encodeURIComponent(sessionId)}`, { signal: controller.signal })
+            if (!response.ok) throw new Error(({ 401: 'forbidden', 403: 'forbidden', 404: 'missing' })[response.status] || 'modeFailed')
+            const data = await readAdvisorState(response, sessionId)
+            if (!controller.signal.aborted) {
+              setState(data)
+              onMode(data)
+            }
+          } catch (err) {
+            if (!controller.signal.aborted) setError(['forbidden', 'missing'].includes(err.message) ? err.message : 'modeFailed')
+          }
+        }
+        void load()
+        return () => controller.abort()
+      }, [sessionId, revision, onMode])
+      async function confirm() {
+        if (inflight.current || !state || changed) return
+        inflight.current = true
+        setSaving(true)
+        setError('')
+        try {
+          const action = state.advisor ? 'resume' : 'retire'
+          const body = { sessionId, action, confirmed: true }
+          if (action === 'retire') body.expectedClaimIds = state.roles.map(row => row.claimId).sort()
+          const response = await request('advisor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            const conflict = response.status === 409 && ({ busy: 'modeBusy', stale: 'modeStale' })[data?.code]
+            setError(conflict || ({ 401: 'forbidden', 403: 'forbidden', 404: 'missing' })[response.status] || 'modeFailed')
+            return
+          }
+          const data = await readAdvisorState(response, sessionId)
+          setState(data)
+          onMode(data)
+          setChanged(true)
+        } catch {
+          setError('modeFailed')
+        } finally {
+          inflight.current = false
+          setSaving(false)
+        }
+      }
+      const needsRefresh = Boolean(error && error !== 'modeBusy')
+      const showRoles = state && (changed ? state.advisor : !state.advisor)
+      const heading = changed ? (state.advisor ? 'advisorEntered' : 'coordResumed') : state?.advisor ? 'resumeCoord' : 'advisorMode'
+      return h('dialog', { ref: dialog, className: 'coord-dialog', 'aria-labelledby': title, onCancel: event => { event.preventDefault(); if (!inflight.current) close() } },
+        h('h2', { id: title, 'aria-live': 'polite' }, t(heading)),
+        h('p', { className: 'coord-meta' }, `${t('modeFor')} · ${sessionId}`),
+        h('div', { role: 'status' }, error ? t(error) : saving ? t('modeSaving') : !state ? t('modeLoading') : ''),
+        state && !needsRefresh && h(React.Fragment, null,
+          h('p', null, t(showRoles ? 'advisorEffects' : 'resumeScope')),
+          showRoles && h(React.Fragment, null,
+            h('strong', null, t(changed ? 'releasedScope' : 'releaseScope')),
+            state.roles.length ? h('ul', null, state.roles.map(row => h('li', { key: row.claimId }, `${row.role} · ${t(row.cardAvailable ? 'savedCard' : 'unsavedCard')}`))) : h('p', null, t('noLeases')),
+            state.roles.length > 0 && h('p', { className: 'coord-meta' }, t('cardScope')))),
+        h('footer', null,
+          h('button', { type: 'button', autoFocus: true, disabled: saving, onClick: close }, t('close')),
+          needsRefresh && h('button', { type: 'button', onClick: refresh }, t('refresh')),
+          state && !changed && !needsRefresh && h('button', { type: 'button', disabled: saving, onClick: confirm }, t(saving ? 'modeSaving' : state.advisor ? 'resumeCoord' : 'enterAdvisor'))))
+    }
+
+    function RolePicker({ sessionId, t, anchor, choose, closed, pickerId }) {
+      const picker = React.useRef(null)
+      const { snapshot, loading, error, refresh } = useBoard()
+      React.useLayoutEffect(() => {
+        const menu = picker.current
+        const onToggle = () => { if (!menu.matches(':popover-open')) closed() }
+        menu.addEventListener('toggle', onToggle)
+        menu.showPopover()
+        const position = () => {
+          const box = anchor.current?.getBoundingClientRect()
+          if (!box) return
+          const roomAbove = box.top - 12
+          const roomBelow = window.innerHeight - box.bottom - 12
+          const desiredHeight = Math.min(320, menu.scrollHeight + 2)
+          const above = desiredHeight <= roomAbove || roomAbove >= roomBelow
+          menu.style.maxHeight = `${Math.max(0, Math.min(320, above ? roomAbove : roomBelow))}px`
+          menu.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - menu.offsetWidth - 8))}px`
+          menu.style.top = `${above ? Math.max(8, box.top - menu.offsetHeight - 4) : box.bottom + 4}px`
+        }
+        position()
+        menu.focus()
+        const observer = new ResizeObserver(position)
+        observer.observe(menu)
+        window.addEventListener('resize', position)
+        window.addEventListener('scroll', position, true)
+        return () => {
+          observer.disconnect()
+          menu.removeEventListener('toggle', onToggle)
+          if (menu.matches(':popover-open')) menu.hidePopover()
+          window.removeEventListener('resize', position)
+          window.removeEventListener('scroll', position, true)
+        }
+      }, [anchor])
+      const now = Date.now()
+      const roles = (snapshot?.roles || []).filter(role => {
+        const expired = Date.parse(role.leaseUntil) <= now
+        const alreadyHeld = role.holderId === sessionId && !expired
+        return !alreadyHeld && (role.cardAvailable === true || expired)
+      })
+      function navigate(event) {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+        const buttons = Array.from(picker.current.querySelectorAll('button:not(:disabled)'))
+        if (!buttons.length) return
+        event.preventDefault()
+        const index = buttons.indexOf(document.activeElement)
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+          event.key === 'ArrowDown' ? (index + 1) % buttons.length : index <= 0 ? buttons.length - 1 : index - 1
+        buttons[next].focus()
+      }
+      return h('div', { ref: picker, id: pickerId, popover: 'auto', className: 'coord-picker', tabIndex: -1, role: 'group', 'aria-label': t('choose'), onKeyDown: navigate,
+        onBlur: event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== anchor.current) closed()
+        } },
+        (loading || error || roles.length === 0) && h('p', { className: 'coord-picker-status', role: 'status' }, t(loading ? 'loading' : error || 'none')),
+        error && h('button', { type: 'button', onClick: refresh }, t('retry')),
+        !loading && !error && roles.map(role => h('button', { key: role.claimId, type: 'button', title: `${role.role} · ${role.holderName}`,
+          onClick: () => choose(role, snapshot?.actors?.rows?.find(row => row.id === sessionId)?.actor) },
+          h('strong', { className: 'coord-picker-label' }, role.role), h('span', { className: 'coord-picker-label coord-picker-note' }, role.holderName))))
+    }
+
+    function ComposerAction({ sessionId, t, useLocale, useSession }) {
+      const childSession = useSession(state => Boolean(state.subagent))
+      const language = useLocale(state => state.active)
+      const anchor = React.useRef(null)
+      const modeAnchor = React.useRef(null)
+      const [modeFor, setModeFor] = React.useState(null)
+      const [knownMode, setKnownMode] = React.useState(null)
+      const modeLabel = knownMode?.sessionId === sessionId && knownMode.advisor ? 'resumeCoord' : 'advisorMode'
+      React.useEffect(() => {
+        if (!sessionId || childSession || modeFor === sessionId) return
+        const controller = new AbortController()
+        async function loadLabel() {
+          try {
+            const response = await request(`advisor?sessionId=${encodeURIComponent(sessionId)}`, { signal: controller.signal })
+            const data = response.ok ? await readAdvisorState(response, sessionId) : null
+            if (!controller.signal.aborted) setKnownMode(data)
+          } catch {
+            if (!controller.signal.aborted) setKnownMode(null)
+          }
+        }
+        void loadLabel()
+        return () => controller.abort()
+      }, [sessionId, childSession, modeFor])
+      const pickerId = React.useId()
+      const [openFor, setOpenFor] = React.useState(null)
+      const [selection, setSelection] = React.useState(null)
+      React.useEffect(() => { setOpenFor(null); setSelection(null); setModeFor(null) }, [sessionId])
+      if (!sessionId || childSession) return null
+      const open = openFor === sessionId
+      return h(React.Fragment, null, h('style', null, css),
+        h('button', { ref: anchor, type: 'button', className: 'coord-trigger', 'aria-label': t('takeover'), title: t('takeover'), 'aria-expanded': open, 'aria-controls': open ? pickerId : undefined,
+          onClick: () => setOpenFor(open ? null : sessionId) },
+          h('svg', { viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+            h('path', { d: 'M2 5h11m-3-3 3 3-3 3M14 11H3m3-3-3 3 3 3' })),
+          h('span', { className: 'coord-trigger-label' }, t('takeover')),
+          h('svg', { className: 'coord-chevron', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, 'aria-hidden': true },
+            h('path', { d: 'm4.5 6.5 3.5 3.5 3.5-3.5', strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+        h('button', { ref: modeAnchor, type: 'button', className: 'coord-trigger', title: t(modeLabel), 'aria-label': t(modeLabel), 'aria-haspopup': 'dialog',
+          onClick: () => { setOpenFor(null); setModeFor(sessionId) } },
+          h('svg', { viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round', 'aria-hidden': true },
+            h('path', { d: 'M2.5 2.5h11v8H7l-3.5 3v-3h-1z' }), h('path', { d: 'M5 5.5h6M5 8h4' })),
+          h('span', { className: 'coord-trigger-label' }, t(modeLabel))),
+        modeFor === sessionId && h(AdvisorDialog, { key: sessionId, sessionId, t, onMode: setKnownMode, close: () => { setModeFor(null); modeAnchor.current?.focus() } }),
+        open && h(RolePicker, { sessionId, t, anchor, pickerId, closed: () => setOpenFor(null), choose: (role, recipient) => {
+          setOpenFor(null)
+          setSelection({ sessionId, role, recipient })
+        } }),
+        selection?.sessionId === sessionId && h(TransferDialog, { sessionId, t, language, selected: selection.role, recipient: selection.recipient,
+          close: () => { setSelection(null); anchor.current?.focus() } }))
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(id, dictionaries))
+        const t = ctx.locale.bind(id)
+        const inject = () => ({ hooks: { locale: ctx.locale } })
+        ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: id, locale: id, inject }, Board))
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id, order: 10, label: () => t('panel'), locale: id }, BoardIcon))
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({ name: 'conversation.input.left', id: 'coord-takeover', order: 10, locale: id, inject }, ComposerAction))
+      },
+    }
+  },
+})

@@ -1,0 +1,4 @@
+- insert:
+    - id: coord-bus
+      name: '@local/coord-bus'
+      config: {}

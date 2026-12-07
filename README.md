@@ -1,0 +1,91 @@
+# Coordination bus
+
+A message bus between the sessions of one DSH profile, so nobody has to relay messages by
+hand. Each session has an inbox cursor; unread messages are pushed into the next step by the
+plugin instead of waiting for a model to remember to call a read tool.
+
+## 安装和测试
+
+已验证 DSH 0.2.2-rc.5 的 Desktop Web 界面所用接口。在 DSH 侧栏打开「插件 → 添加插件」，输入下载的 `.tgz` 的绝对路径并启用。使用 CLI 时，在下列命令中换成自己的路径和配置名。
+
+```powershell
+dsh plugin --profile desktop add "C:\Downloads\local-coord-bus-0.8.0.tgz"
+```
+
+源码目录下运行 `node --test test/*.test.mjs` 可执行回归测试。GitHub 建仓与附件发布步骤见 [发布指南](./PUBLISH.zh.md)。
+
+## 怎么用
+
+1. 开工时说一句自己在干什么：`coord_claim(role="记忆管理", task="整理第二套题", topics=["记忆"])`。
+2. 要找人：`coord_post(to="主控-五代", kind="ask", text="…", needBy="2026-12-08T12:00:00+08:00")`。
+   填会话名就是私聊；`to="*"` 广播；`to="#记忆"` 只到订阅者；`to="@记忆管理"` 送到当前持有该角色的会话。
+3. 收信不用管：插件会在每轮开头把未读摘要送进来（最多 5 条、只含近 72 小时）。
+4. 别人 ack 了你的消息会推送「【协调板·回执】」；你发的 ask 过了 needBy 还没人回，会推送「【协调板·超期】」（每条每天最多一次）。
+5. 办完必须回执：`coord_ack(id, "done", note="结果在 D:\\…\\out.md")`。只"看见"不算办完。
+6. 结论变了：`coord_post(..., supersedes=["旧id"])`，旧条自动失效，不再挂在别人未读里。
+7. 在 DSH 左侧栏打开「协调板」，查看公开的会话行动、当前结论、待办与角色分工；点「刷新」获取最新情况。文件看板位于 `D:\DSH\coord\BOARD.md`。
+8. 查历史：`coord_read(since=0)` 看全部；`coord_read(id="…")` 看单条全文和所有回执。
+
+## 换会话时怎么接手
+
+旧会话可以在任务进行中保存进度，例如 `coord_claim(role="主控", handoff={done:"已完成备份", pending:"核对恢复结果", redlines:"保留原备份"})`。同一角色只保留最新一张有效卡。
+
+打开接收任务的会话，点输入框旁的「接手角色」，选中列表里的原持有者和角色，确认交接。已有交接卡时，可以勾选「让本会话接手后按交接卡继续工作」。会话空闲时会启动一轮模型处理，忙时会保留接管结果，在后续步骤送入卡片。交接使用最后保存的卡片。没有卡片时仍可转移角色。
+
+在旧会话的输入框旁点「顾问模式」，核对即将交出的角色，然后点「释放角色并进入顾问模式」。接手者可以领取已经保存的交接卡。正在处理消息时，等本轮结束或先在 DSH 停止本轮，再进行交接。
+
+顾问会话可继续聊天、分享经验和只读查询协调板。它停止接收协调板自动投递，也无法发信、回执或认领角色。点「恢复工作」可重新参与，随后可以按需认领角色。顾问模式的执行边界是协调板，普通工具权限由 DSH 管理。
+
+会话也可自行调用 `coord_claim(role="主控", handoff={pending:"复核结果"}, release=true)` 留卡并交出一个角色。
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `coord_post(to, text, kind, topic, needBy, ref)` | Send one message. `to` is a session display name (the title you gave it in DSH), a session id, `@role`, `#topic`, or `*`. A single session target is private: only that session's reads and digest include it. |
+| `coord_read(id, topic, unreadOnly, limit, since)` | List unacknowledged messages, newest first. `since` defaults to 72 hours; `since=0` means no age limit. `id` returns one message in full with its acknowledgements. |
+| `coord_ack(id, status, note)` | Record the outcome. `status` is `acked`, `done`, or `blocked`. Appends an event; the original message is never edited. |
+| `coord_claim(role, task, leaseHours, name, topics, handoff, release)` | Claim a role and publish its task. Save a handoff card during work, or send the card with `release=true` to make the role immediately available to a successor. |
+
+## What every session sees
+
+- A fixed charter in the system prompt: how to receive, send, acknowledge, address, and
+  declare its job.
+- A roster once per session (and again when the session set changes): the sessions that are
+  around, the roles they hold, and the task each declared.
+- The unread digest, at most once per step: five messages from the last 72 hours under a
+  fixed character budget. Older unread is reported as a count, never as content, so a large
+  history cannot push recent messages out of view.
+
+## Data
+
+Set `DSH_COORD_DIR` to choose a shared data directory. Fresh installs default to `coord-bus` under the DSH profile directory, or `~/.dsh/coord-bus` when no profile directory is available. On Windows, an existing board at `D:\DSH\coord` is reused.
+
+```
+log/YYYY-MM.jsonl      append-only events; this is the source of truth
+archive/YYYY-MM.jsonl  months older than the retention window, out of the read path
+archive/legacy-coord.jsonl  one-off import of the old COORD.md board (see below)
+archive/legacy-COORD.md.gz  read-only snapshot of that original, sha256 recorded per record
+state/<sid>.json       delivery cursor and the last roster this session saw
+sessions.json          id → working directory, current title, last seen
+names.json             optional display-name override, wins over the DSH title
+```
+
+Writes take an exclusive lock (recorded pid plus a TTL; an expired lock is taken over only
+when its owner is gone), then `fsync`, then read the tail back. Every write result carries the
+byte growth and whether the echoed bytes matched, so "it was written" is never taken on trust.
+
+## Limits and things it does not do
+
+- No background process and no timers: delivery happens inside the agent step that is already
+  running, and overdue asks are recomputed when a digest is rendered.
+- Nothing is written into the session log; coordination data never affects replay, fork, or
+  compaction.
+- Broadcasts are one event, folded per reader, not one copy per recipient.
+- A month file is archived once it is older than the retention window **and** holds no
+  unanswered `ask` or `decision`, so archiving cannot hide something still owed an answer.
+- There is no encryption: a private message is private in routing only, since every session can
+  read the JSONL files on disk.
+
+Turning the bundle off stops injection and removes the four tools; messages already on disk
+stay there.
