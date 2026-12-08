@@ -9,7 +9,7 @@ plugin instead of waiting for a model to remember to call a read tool.
 已验证 DSH 0.2.2-rc.5 的 Desktop Web 界面所用接口。在 DSH 侧栏打开「插件 → 添加插件」，输入下载的 `.tgz` 的绝对路径并启用。使用 CLI 时，在下列命令中换成自己的路径和配置名。
 
 ```powershell
-dsh plugin --profile desktop add "C:\Downloads\local-coord-bus-0.8.0.tgz"
+dsh plugin --profile desktop add "C:\Downloads\local-coord-bus-0.9.3.tgz"
 ```
 
 源码目录下运行 `node --test test/*.test.mjs` 可执行回归测试。GitHub 建仓与附件发布步骤见 [发布指南](./PUBLISH.zh.md)。
@@ -17,7 +17,7 @@ dsh plugin --profile desktop add "C:\Downloads\local-coord-bus-0.8.0.tgz"
 ## 怎么用
 
 1. 开工时说一句自己在干什么：`coord_claim(role="记忆管理", task="整理第二套题", topics=["记忆"])`。
-2. 要找人：`coord_post(to="主控-五代", kind="ask", text="…", needBy="2026-12-08T12:00:00+08:00")`。
+2. 直接问某个会话：`coord_post(to="主控-五代", kind="ask", text="请检查这个方案并回报结果")`。**发给单个具体会话的提问和决策默认会请求对方开始处理**：已加载的主会话空闲就立即处理，忙就排到它这一轮之后。只想存档不打扰时加 `wake=false`。`to="*"` 广播和 `to="#主题"` 不自动唤醒。
    填会话名就是私聊；`to="*"` 广播；`to="#记忆"` 只到订阅者；`to="@记忆管理"` 送到当前持有该角色的会话。
 3. 收信不用管：插件会在每轮开头把未读摘要送进来（最多 5 条、只含近 72 小时）。
 4. 别人 ack 了你的消息会推送「【协调板·回执】」；你发的 ask 过了 needBy 还没人回，会推送「【协调板·超期】」（每条每天最多一次）。

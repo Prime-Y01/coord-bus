@@ -13,7 +13,38 @@ function broadcast(post) {
 
 export function projectBoard(events, state, sessions, names, corrupt = 0) {
   const actions = [], decisions = [], requests = []
-  const done = new Set([...state.acks.values()].filter(ack => ack.status === 'done').map(ack => ack.ref))
+  const acknowledgements = new Map()
+  for (const ack of state.acks.values()) {
+    if (!statuses.has(ack.status)) continue
+    const entries = acknowledgements.get(ack.ref) || []
+    entries.push({ sid: ack.from?.sid, actor: text(ack.from?.name, 100), kind: ack.status, at: time(ack.ts) })
+    acknowledgements.set(ack.ref, entries)
+  }
+  const now = Date.now()
+  function addRequest(event, row) {
+    if (event.msg_kind !== 'ask' || state.superseded.has(event.id)) return
+    const receipts = acknowledgements.get(event.id) || []
+    const targets = Array.isArray(event.to) ? event.to : [event.to]
+    const directed = targets.length === 1 && typeof targets[0] === 'string' && !/^[*#]/.test(targets[0])
+    const target = targets[0]
+    const delivered = state.delivered?.get(event.id)
+    const latest = receipts.slice().reverse().sort((a, b) => b.at.localeCompare(a.at))
+    let response
+    if (directed && target.startsWith('@')) {
+      response = latest.find(receipt => receipt.sid !== event.from?.sid && delivered?.has(receipt.sid))
+    } else if (directed) {
+      const candidates = new Set(Object.keys(sessions).filter(sid => sid === target || (names[sid] || sessions[sid]?.title) === target))
+      for (const sid of Object.keys(names)) if (names[sid] === target) candidates.add(sid)
+      for (const receipt of latest) if (receipt.sid === target || receipt.actor === target) candidates.add(receipt.sid)
+      candidates.delete(event.from?.sid)
+      candidates.delete(undefined)
+      if (candidates.size === 1) response = latest.find(receipt => candidates.has(receipt.sid))
+    }
+    if (response?.kind === 'done' || (broadcast(event) && latest.some(receipt => receipt.kind === 'done'))) return
+    const status = response?.kind ?? (delivered?.size ? 'delivered' : 'waiting')
+    requests.push({ ...row, ...(broadcast(event) ? { due: time(event.need_by), overdue: Date.parse(event.need_by) <= now } : {}), status,
+      receipts: latest.slice(0, 5).map(({ actor, kind, at }) => ({ actor, kind, at })) })
+  }
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
     const base = { id: text(event.id, 64), actor: text(event.from?.name, 100), at: time(event.ts) }
@@ -31,13 +62,14 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
       actions.push(row)
       if (state.superseded.has(event.id)) continue
       if (kind === 'decision' || (event.key && kind !== 'ask')) decisions.push(row)
-      if (kind === 'ask' && !done.has(event.id)) requests.push(row)
+      addRequest(event, row)
     } else if (event.kind === 'post') {
       const targets = Array.isArray(event.to) ? event.to : [event.to]
-      actions.push({ ...base, kind: postKinds.has(event.msg_kind) ? event.msg_kind : 'notify', target: text(targets.map(value => text(value, 100)).join(', '), 160), ref: text(event.ref, 64) })
+      const row = { ...base, kind: postKinds.has(event.msg_kind) ? event.msg_kind : 'notify', target: text(targets.map(value => text(value, 100)).join(', '), 160), ref: text(event.ref, 64) }
+      actions.push(row)
+      addRequest(event, row)
     }
   }
-  const now = Date.now()
   const actors = new Map()
   function actor(sid, fallback) {
     if (!actors.has(sid)) actors.set(sid, { id: text(sid, 100), actor: text(names[sid] || sessions[sid]?.title || fallback || sid, 100), roles: [], task: '', at: time(sessions[sid]?.seen) })

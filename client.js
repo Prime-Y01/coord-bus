@@ -8,18 +8,20 @@ window.__ModuleLoader__.load({
       en: {
         advisorMode: 'Advisor mode', modeFor: 'Current chat', enterAdvisor: 'Release roles and enter advisor mode', resumeCoord: 'Resume coordination', advisorEffects: 'You can keep chatting and read the board. Automatic board updates pause, and this chat cannot post, acknowledge messages, or claim roles until you resume coordination.', releaseScope: 'Roles to release', releasedScope: 'Roles released', noLeases: 'This chat holds no active role leases.', savedCard: 'Saved handoff card', unsavedCard: 'No saved handoff card', cardScope: 'The next holder gets only that role’s latest saved handoff card. Chat history and unsaved work stay outside the handoff.', resumeScope: 'Resuming restores board updates and coordination actions. Released roles must be claimed again.', modeBusy: 'This chat is working. Wait for the current turn to finish, then retry.', modeLoading: 'Checking session mode…', modeFailed: 'Could not verify this chat’s coordination mode. Refresh before trying again.', modeSaving: 'Updating mode…', advisorEntered: 'Advisor mode is on', coordResumed: 'Coordination resumed', modeStale: 'The active roles changed. Refresh to review them before confirming.', advisorTransfer: 'Choose Resume coordination beside the message box before taking over a role.',
         panel: 'Coordination board', refresh: 'Refresh', loading: 'Loading…', failed: 'Could not load the board.', forbidden: 'Owner access required.', retry: 'Retry', updated: 'Updated', corrupt: 'Unreadable log entries skipped',
+        waiting: 'Awaiting delivery', delivered: 'Shown in digest', overdue: 'Overdue', receipts: 'Receipts',
         actions: 'Recent actions', decisions: 'Current decisions', requests: 'Open requests', actors: 'Active sessions', where: 'To take over a role, open the receiving chat and choose Take over role beside the message box.', empty: 'No entries.', noMatch: 'No matches.', filter: 'Filter loaded entries', shown: 'shown of',
         notify: 'Message', ask: 'Question', decision: 'Decision', reply: 'Reply', claim: 'Role claimed', release: 'Role released', handoff: 'Role handoff', acked: 'Accepted', blocked: 'Blocked', done: 'Completed', due: 'Due',
-        takeover: 'Take over role', destination: 'Receiving chat', source: 'Previous holder', role: 'Role', choose: 'Select a role', none: 'No roles available to take over.', until: 'Lease active until', ended: 'Lease ended', card: 'Handoff card', noCard: 'No handoff card',
+        takeover: 'Take over role', destination: 'Receiving chat', source: 'Previous holder', role: 'Role', choose: 'Select a role', none: 'No roles to take over. An expired role without a handoff card can be claimed directly with coord_claim.', until: 'Lease active until', ended: 'Lease ended', card: 'Handoff card', noCard: 'No handoff card',
         confirm: 'Transfer role', liveConfirm: 'Transfer active role', continueWork: 'Start work from the handoff card in this chat', close: 'Close', sending: 'Transferring…', success: 'Role transferred', stale: 'The role has changed. Refresh and select it again.', missing: 'Open a connected main chat and retry. A new draft may need its first message.', transferError: 'Could not verify the transfer. Refresh to check ownership.',
         requested: 'Continuation requested.', busy: 'This chat is busy. Continue when ready.', unavailable: 'Continuation unavailable.', 'no-card': 'There is no card to continue from.', 'followup-failed': 'Could not start continuation.', 'not-requested': 'Continuation was not requested.', pending: 'Remaining work', redlines: 'Restrictions', backups: 'Backups', live: 'Live state',
       },
       zh: {
         advisorMode: '顾问模式', modeFor: '当前会话', enterAdvisor: '释放角色并进入顾问模式', resumeCoord: '恢复协作', advisorEffects: '你可以继续对话、查阅协调板。会话将暂停接收协调板自动投递，恢复协作后才能发消息、回执和认领角色。', releaseScope: '将释放的角色', releasedScope: '已释放的角色', noLeases: '本会话没有有效的角色租约。', savedCard: '有已保存的交接卡', unsavedCard: '无已保存的交接卡', cardScope: '接手者只会收到该角色最近保存的交接卡。交接范围不包括聊天记录和未保存的工作。', resumeScope: '恢复后可再次接收自动投递、发消息、回执和认领角色。已释放的角色需要重新认领。', modeBusy: '本会话正在工作，请等当前轮次结束后重试。', modeLoading: '正在读取会话模式…', modeFailed: '无法确认本会话的协作模式，请刷新后重试。', modeSaving: '正在切换模式…', advisorEntered: '已进入顾问模式', coordResumed: '已恢复协作', modeStale: '有效角色已变化，请刷新后核对并确认。', advisorTransfer: '请先点击输入框旁的「恢复协作」，再接手角色。',
         panel: '协调板', refresh: '刷新', loading: '正在读取…', failed: '读取协调板失败。', forbidden: '仅配置所有者可用。', retry: '重试', updated: '更新于', corrupt: '已跳过无法读取的日志条目',
+        waiting: '等待投递', delivered: '已列入摘要', overdue: '已超期', receipts: '回执',
         actions: '最近动态', decisions: '当前结论', requests: '待答提问', actors: '活跃会话', where: '要接手角色，请打开接收会话，点击输入框旁的「接手角色」。', empty: '暂无记录。', noMatch: '无匹配记录。', filter: '筛选已加载的记录', shown: '条，共',
         notify: '通知', ask: '提问', decision: '结论', reply: '回复', claim: '认领角色', release: '释放角色', handoff: '交接角色', acked: '已接手', blocked: '被阻塞', done: '已完成', due: '截止',
-        takeover: '接手角色', destination: '接收会话', source: '原持有者', role: '角色', choose: '选择角色', none: '暂无可接手的角色。列表仅显示有交接卡或租约已到期的角色。', until: '当前租约有效至', ended: '租约已结束', card: '交接卡', noCard: '无交接卡',
+        takeover: '接手角色', destination: '接收会话', source: '原持有者', role: '角色', choose: '选择角色', none: '暂无可接手的角色。已过期且没有交接卡的角色，直接用 coord_claim 认领即可。', until: '当前租约有效至', ended: '租约已结束', card: '交接卡', noCard: '无交接卡',
         confirm: '确认接手', liveConfirm: '确认接管有效租约', continueWork: '让本会话接手后按交接卡继续工作', close: '关闭', sending: '正在交接…', success: '已接手角色', stale: '角色归属已变化，请刷新后重新选择。', missing: '请打开已连接的主会话后重试。新建的空白会话可能需要先发送第一条消息。', transferError: '无法确认交接结果，请刷新并核对归属。',
         requested: '已请求继续工作。', busy: '本会话正忙，可稍后继续。', unavailable: '当前无法启动后续工作。', 'no-card': '没有可继续执行的交接卡。', 'followup-failed': '启动后续工作失败。', 'not-requested': '未请求启动后续工作。', pending: '待办', redlines: '限制', backups: '备份', live: '运行状态',
       },
@@ -43,7 +45,23 @@ window.__ModuleLoader__.load({
       .coord-picker button {display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 7px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
       .coord-picker button strong {flex:0 1 55%}.coord-picker button span {flex:1 1 45%}
       .coord-picker-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coord-picker-note {color:var(--dsw-alias-label-secondary);font-size:12px}.coord-picker-status {margin:0;padding:5px 7px}
-      @media(min-width:850px){.coord-grid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px;align-items:start}}
+      .coord-board article {max-width:1180px}
+      .coord-board .coord-overview {padding:20px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+      .coord-board .coord-overview h1 {font-size:28px;line-height:1.2}
+      .coord-board .coord-tools {margin:16px 0 0}
+      .coord-board .coord-tools input {box-sizing:border-box;min-height:32px}
+      .coord-board .coord-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:14px 0 0}
+      .coord-board .coord-stat {display:grid;gap:4px;padding:10px 12px;border-radius:var(--dsw-radius-md);border:1px solid var(--dsw-alias-border-l3)}
+      .coord-board .coord-stat strong {font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+      .coord-board section {padding:14px 16px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md)}
+      .coord-board .coord-row .coord-badge:first-of-type {margin-left:auto}
+      .coord-board .coord-badge {display:inline-flex;border-radius:var(--dsw-radius-sm);padding:2px 6px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover);font-size:11px;line-height:16px}
+      .coord-board .coord-badge[data-state=blocked],.coord-board .coord-badge[data-state=overdue] {color:var(--dsw-alias-state-error-primary)}
+      .coord-board .coord-badge[data-state=acked],.coord-board .coord-badge[data-state=delivered] {color:var(--dsw-alias-state-business-primary)}
+      .coord-board details {margin-top:5px;color:var(--dsw-alias-label-secondary);font-size:12px}
+      .coord-board summary {cursor:pointer}
+      .coord-board .coord-metadata {display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+      @media(min-width:850px){.coord-grid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 14px;align-items:start}}
     `
 
     function request(endpoint, options = {}) {
@@ -94,22 +112,34 @@ window.__ModuleLoader__.load({
       const query = filter.trim().toLocaleLowerCase()
       function section(key) {
         const { rows, total } = snapshot[key]
-        const matching = rows.filter(row => [row.actor, row.kind, row.kind && t(row.kind), row.target, row.topic, row.role, ...(row.roles || []), row.text, row.task, row.id, row.ref].join(' ').toLocaleLowerCase().includes(query))
+        const matching = rows.filter(row => [row.actor, row.kind, row.kind && t(row.kind), row.status && t(row.status), row.overdue && t('overdue'), row.target, row.topic, row.role, ...(row.roles || []), row.text, row.task, row.id, row.ref].join(' ').toLocaleLowerCase().includes(query))
         return h('section', { key }, h('header', null, h('h2', null, t(key)), h('small', null, `${matching.length} ${t('shown')} ${total}`)),
           key === 'actors' && h('p', { className: 'coord-meta' }, t('where')),
           matching.length === 0 && h('p', { className: 'coord-meta' }, t(rows.length ? 'noMatch' : 'empty')),
           h('ul', null, matching.map(row => {
             const detail = [row.role, ...(row.roles || []), row.topic, row.kind && `#${row.id}`, row.ref && `↳ #${row.ref}`, date(row.at), row.due && `${t('due')} ${date(row.due)}`].filter(Boolean)
-            return h('li', { key: row.id }, h('div', { className: 'coord-row' }, h('strong', null, row.actor), row.target && `→ ${row.target}`, row.kind && t(row.kind)),
-              (row.text || row.task) && h('p', { className: 'coord-text' }, row.text || row.task), h('small', { className: 'coord-text' }, detail.join(' · ')))
+            const badge = (state) => h('span', { className: 'coord-badge', 'data-state': state }, t(state))
+            return h('li', { key: row.id },
+              h('div', { className: 'coord-row' }, h('strong', null, row.actor), row.target && `→ ${row.target}`,
+                (row.status || row.kind) && badge(row.status || row.kind), row.overdue && badge('overdue')),
+              (row.text || row.task) && h('p', { className: 'coord-text' }, row.text || row.task),
+              h('small', { className: 'coord-text coord-metadata' }, detail.join(' · ')),
+              row.receipts?.length > 0 && h('details', null, h('summary', null, t('receipts')),
+                h('ul', null, row.receipts.map((receipt, index) => h('li', { key: index },
+                  [receipt.actor, t(receipt.kind), date(receipt.at)].filter(Boolean).join(' · '))))))
           })))
       }
       return h('div', { className: 'coord-board' }, h('style', null, css), h('article', null,
-        h('header', null, h('h1', null, t('panel')), h('button', { type: 'button', disabled: loading, onClick: refresh }, t(error ? 'retry' : 'refresh'))),
-        h('div', { className: 'coord-tools' }, h('input', { type: 'search', value: filter, placeholder: t('filter'), 'aria-label': t('filter'), onChange: e => setFilter(e.target.value) }),
-          h('small', { role: 'status' }, loading ? t('loading') : error ? t(error) : snapshot && `${t('updated')} ${date(snapshot.at)}`)),
+        h('div', { className: 'coord-overview' },
+          h('header', null, h('h1', null, t('panel')), h('button', { type: 'button', disabled: loading, onClick: refresh }, t(error ? 'retry' : 'refresh'))),
+          snapshot && h('div', { className: 'coord-stats' }, ['requests', 'decisions', 'actors'].map(key =>
+            h('div', { key, className: 'coord-stat' }, h('small', null, t(key)), h('strong', null, snapshot[key].total)))),
+          h('div', { className: 'coord-tools' }, h('input', { type: 'search', value: filter, placeholder: t('filter'), 'aria-label': t('filter'), onChange: e => setFilter(e.target.value) }),
+            h('small', { role: 'status' }, loading ? t('loading') : error ? t(error) : snapshot && `${t('updated')} ${date(snapshot.at)}`))),
         snapshot && h(React.Fragment, null, snapshot.corrupt > 0 && h('p', null, `${t('corrupt')} (${snapshot.corrupt})`),
-          h('div', { className: 'coord-grid' }, section('decisions'), section('requests'), section('actions'), section('actors')))))
+          h('div', { className: 'coord-grid' },
+            h('div', null, section('requests'), section('actions')),
+            h('div', null, section('decisions'), section('actors'))))))
     }
 
     function TransferDialog({ sessionId, t, language, close, selected, recipient }) {
@@ -286,10 +316,13 @@ window.__ModuleLoader__.load({
         }
       }, [anchor])
       const now = Date.now()
+      // Only roles worth transferring: one with a saved card, or one another session is
+      // actively holding. An expired role without a card has nothing to inherit and can be
+      // claimed directly with coord_claim, so listing it is pure noise.
       const roles = (snapshot?.roles || []).filter(role => {
-        const expired = Date.parse(role.leaseUntil) <= now
-        const alreadyHeld = role.holderId === sessionId && !expired
-        return !alreadyHeld && (role.cardAvailable === true || expired)
+        const live = Date.parse(role.leaseUntil) > now
+        if (role.holderId === sessionId && live) return false
+        return role.cardAvailable === true || live
       })
       function navigate(event) {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return

@@ -24,3 +24,22 @@ test('the board links directed posts and acknowledgements without including thei
   ])
   assert.doesNotMatch(JSON.stringify(data), /private-/)
 })
+
+test('request cards distinguish delivery from acceptance and keep unrelated receipts from closing tasks', () => {
+  const post = { kind: 'post', msg_kind: 'ask', id: 'task', from: { sid: 'author', name: '甲' }, to: ['receiver'], text: 'private-question', need_by: '2020-01-01T00:00:00Z' }
+  const state = { roles: new Map(), posts: new Map([[post.id, post]]), acks: new Map(), superseded: new Map(), delivered: new Map() }
+  const project = () => projectBoard([post], state, {}, {}).requests
+  assert.equal(project().rows[0].status, 'waiting')
+  assert.equal(project().rows[0].overdue, undefined)
+  const publicAsk = { ...post, to: ['*'], text: 'Public question' }
+  assert.equal(projectBoard([publicAsk], state, {}, {}).requests.rows[0].overdue, true)
+  state.delivered.set(post.id, new Set(['receiver']))
+  assert.equal(project().rows[0].status, 'delivered')
+  state.acks.set('other', { ref: post.id, status: 'done', from: { sid: 'other', name: '丙' } })
+  assert.equal(project().rows[0].status, 'delivered')
+  state.acks.set('receiver', { ref: post.id, status: 'blocked', from: { sid: 'receiver', name: '乙' }, text: 'private-receipt' })
+  assert.equal(project().rows[0].status, 'blocked')
+  assert.doesNotMatch(JSON.stringify(project()), /private-/)
+  state.acks.get('receiver').status = 'done'
+  assert.equal(project().total, 0)
+})

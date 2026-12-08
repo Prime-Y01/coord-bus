@@ -1,6 +1,6 @@
 {
   "name": "@local/coord-bus",
-  "version": "0.8.0",
+  "version": "0.9.3",
   "private": true,
   "description": "Session coordination tools and a read-only coordination board in the DSH sidebar.",
   "type": "module",

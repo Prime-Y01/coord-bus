@@ -75,8 +75,6 @@ const DIGEST_LINE_CHARS = 64
 const DIGEST_MAX_CHARS = 720
 /** Read output: characters per body before truncation. */
 const READ_BODY_CHARS = 400
-/** Delivered marks written per injection; a larger backlog converges over several steps. */
-const DELIVERED_BATCH = 200
 /** Delivered marks retained per session before the oldest are dropped. */
 const DELIVERED_KEEP = 800
 /** Roster: maximum listed sessions, and how long a session counts as around. */
@@ -95,6 +93,9 @@ const KIND_LABEL = { notify: '通知', ask: '提问', decision: '待决', reply:
 const KINDS = Object.keys(KIND_LABEL)
 const ACK_STATUS = { acked: '已接手', done: '已完成', blocked: '被阻塞' }
 const STATUSES = Object.keys(ACK_STATUS)
+
+/** Live agent lookup, filled in by apply(); empty when the service is unavailable. */
+const liveAgents = { list: () => [] }
 
 /** Coordination root; shared across workspaces so one installment serves every session. */
 function boardDirectory() {
@@ -552,7 +553,7 @@ function fold(events) {
         if (typeof event.ref === 'string') acks.set(`${event.ref}\u0000${event.from?.sid ?? ''}`, event)
         break
       case 'delivered': {
-        if (typeof event.ref !== 'string') break
+        if (typeof event.ref !== 'string' || event.listed !== true) break
         let set = delivered.get(event.ref)
         if (!set) delivered.set(event.ref, (set = new Set()))
         set.add(event.from?.sid)
@@ -712,12 +713,6 @@ function msgKind(post) {
   return typeof post.msg_kind === 'string' ? post.msg_kind : 'notify'
 }
 
-/** Most urgent first, then oldest first. */
-function byUrgency(a, b) {
-  const urgent = post => (msgKind(post) === 'ask' && post.need_by ? 0 : 1)
-  return urgent(a) - urgent(b) || String(a.ts ?? '').localeCompare(String(b.ts ?? ''))
-}
-
 /** Newest first, so a long backlog never hides what just happened. */
 function byRecency(a, b) {
   return String(b.ts ?? '').localeCompare(String(a.ts ?? ''))
@@ -727,66 +722,33 @@ function byRecency(a, b) {
 // digest rendering (fixed template, never free-form generation)
 // ---------------------------------------------------------------------------
 
-/** Dominant topic among a set of posts, for the one-line overflow summary. */
-function dominantTopic(posts) {
-  const counts = new Map()
-  for (const post of posts) {
-    const topic = typeof post.topic === 'string' && post.topic !== '' ? post.topic : ''
-    if (topic === '') continue
-    counts.set(topic, (counts.get(topic) ?? 0) + 1)
-  }
-  let best = ''
-  let bestCount = 0
-  for (const [topic, count] of counts) {
-    if (count > bestCount) {
-      best = topic
-      bestCount = count
-    }
-  }
-  return best
-}
-
-/**
- * Render the unread digest: at most five listed messages from the hot window, one
- * line for older unread, one instruction line, all under a character budget.
- * Bounded by construction so a busy board cannot flood a step.
- */
+/** Render the bounded digest and return exactly the posts it lists. */
 function renderDigest(hot, cold, corrupt) {
-  // Older unread renders as a count, never as content; the stale count is the one hint
-  // worth keeping, because an item that has hung for days may rest on a dead premise.
-  const staleInCold = cold.filter(post => staleDays(post) > 0).length
-  const staleNote = staleInCold === 0 ? '' : `，其中 ${staleInCold} 条已挂超过 ${STALE_DAYS} 天`
-  // Nothing recent: report only the count of older unread instead of a "0 unread" header.
-  if (hot.length === 0) {
-    const only = [`【协调板】有 ${cold.length} 条超过 ${HOT_HOURS}h 的旧未读（最早 ${ago(cold[0].ts)}${staleNote}），用 coord_read(since=0) 查看`]
-    if (corrupt > 0) only.push(`注意：日志有 ${corrupt} 行损坏或半行，已跳过。`)
-    return only.join('\n')
+  const lines = hot.length ? [`【协调板】${hot.length} 条近期未读`] : []
+  const tail = []
+  if (cold.length) {
+    const stale = cold.filter(post => staleDays(post) > 0).length
+    const note = stale ? `，其中 ${stale} 条已挂超过 ${STALE_DAYS} 天` : ''
+    tail.push(`【协调板】有 ${cold.length} 条超过 ${HOT_HOURS}h 的旧未读${note}，用 coord_read(since=0) 查看`)
   }
-  const lines = [`【协调板】${hot.length} 条未读`]
-  let budget = DIGEST_MAX_CHARS
+  if (corrupt > 0) tail.push(`注意：日志有 ${corrupt} 行损坏或半行，已跳过。`)
+  if (hot.length) tail.push('全文用 coord_read 拉；处理完请 coord_ack(id, "done")。')
+
+  const overflow = count => `另有 ${count} 条未列出，下次继续投递，也可用 coord_read 查看。`
+  const listed = []
   for (const post of hot.slice(0, DIGEST_MAX_LINES)) {
-    const sender = post.from?.name ?? '未知'
-    const topic = typeof post.topic === 'string' && post.topic !== '' ? `${post.topic} · ` : ''
+    const sender = clip(post.from?.name ?? '未知', 32)
+    const topic = post.topic ? `${clip(post.topic, 24)} · ` : ''
     const waiting = msgKind(post) === 'ask' && post.need_by ? ` ← 等你回答，${remaining(post.need_by)}` : ''
-    const line = `· ${topic}${sender} · ${ago(post.ts)}：${clip(post.text, DIGEST_LINE_CHARS)} [${post.id}]${waiting}`
-    if (budget - line.length < 0) break
-    budget -= line.length
+    const line = `· ${topic}${sender} · ${ago(post.ts)}：${clip(post.text, DIGEST_LINE_CHARS)} [${clip(post.id, 64)}]${waiting}`
+    const remainingCount = hot.length - listed.length - 1
+    const footer = remainingCount ? [overflow(remainingCount), ...tail] : tail
+    if ([...lines, line, ...footer].join('\n').length > DIGEST_MAX_CHARS) break
     lines.push(line)
+    listed.push(post)
   }
-  const rest = hot.slice(DIGEST_MAX_LINES)
-  if (rest.length > 0) {
-    const topic = dominantTopic(rest)
-    const kind = rest.some(post => msgKind(post) === 'ask') ? '提问' : '回执'
-    lines.push(topic === ''
-      ? `另有 ${rest.length} 条未读，用 coord_read 查看`
-      : `另有 ${rest.length} 条未读，主要是 ${topic} 的${kind}，用 coord_read(topic="${topic}") 查看`)
-  }
-  if (cold.length > 0) {
-    lines.push(`另有 ${cold.length} 条超过 ${HOT_HOURS}h 的旧未读（最早 ${ago(cold[0].ts)}${staleNote}），用 coord_read(since=0) 查`)
-  }
-  if (corrupt > 0) lines.push(`注意：日志有 ${corrupt} 行损坏或半行，已跳过。`)
-  lines.push('全文用 coord_read 拉；处理完请 coord_ack(id, "done")。')
-  return lines.join('\n')
+  if (hot.length > listed.length) lines.push(overflow(hot.length - listed.length))
+  return { text: [...lines, ...tail].join('\n'), listed }
 }
 
 /**
@@ -911,7 +873,7 @@ function readCursor(sid) {
   const strings = value => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : [])
   return {
     v: PROTOCOL,
-    delivered: strings(cursor.delivered),
+    coldDigestKey: typeof cursor.coldDigestKey === 'string' ? cursor.coldDigestKey : '',
     seenAcks: strings(cursor.seenAcks),
     seenOverdue: strings(cursor.seenOverdue),
     // role → handoff card id already shown, so a takeover card is read once.
@@ -925,7 +887,6 @@ function readCursor(sid) {
 function writeCursor(sid, cursor) {
   writeJsonAtomic(path.join(STATE_DIR, `${sid}.json`), {
     ...cursor,
-    delivered: cursor.delivered.slice(-DELIVERED_KEEP),
     seenAcks: cursor.seenAcks.slice(-DELIVERED_KEEP),
     seenOverdue: cursor.seenOverdue.slice(-DELIVERED_KEEP),
   })
@@ -978,20 +939,24 @@ function pendingDigest(agent) {
     cursor.seenHandoff = { ...cursor.seenHandoff, [role]: deliveryId }
   }
 
-  const seen = new Set(cursor.delivered)
-  const fresh = forMe(state, me).filter(post => !seen.has(post.id))
-  if (fresh.length > 0) {
-    const hotCut = Date.now() - HOT_HOURS * 3_600_000
-    const hot = fresh.filter(post => Date.parse(post.ts) >= hotCut).sort(byUrgency)
-    const cold = fresh.filter(post => Date.parse(post.ts) < hotCut).sort(byUrgency)
-    blocks.push(renderDigest(hot, cold, corrupt))
-    // Every unread message is accounted for (listed, counted, or flagged as old), so all
-    // of them count as delivered; the next step stays quiet about the same backlog.
-    const marks = fresh.slice(0, DELIVERED_BATCH).map(post => envelope(me, { kind: 'delivered', ref: post.id }))
-    appendEventsLocked(marks)
-    cursor.delivered = [...cursor.delivered, ...marks.map(mark => mark.ref)]
+  const fresh = forMe(state, me).filter(post => !state.delivered.get(post.id)?.has(me.sid))
+  const hotCut = Date.now() - HOT_HOURS * 3_600_000
+  // Stable sort after reversing so same-second messages follow newest append first.
+  const hot = fresh.filter(post => Date.parse(post.ts) >= hotCut).reverse()
+    .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+  const cold = fresh.filter(post => !(Date.parse(post.ts) >= hotCut))
+  const coldKey = cold.length ? contentHash(JSON.stringify(cold.map(post => post.id))) : ''
+  const changedCold = coldKey !== cursor.coldDigestKey
+  if (hot.length || (changedCold && cold.length)) {
+    const digest = renderDigest(hot, changedCold ? cold : [], corrupt)
+    if (digest.listed.length) {
+      const marks = digest.listed.map(post => envelope(me, { kind: 'delivered', ref: post.id, listed: true }))
+      if (!appendEventsLocked(marks).verified) throw new Error('摘要投递标记回读未通过校验')
+    }
+    blocks.push(digest.text)
     cursor.lastAt = Date.now()
   }
+  cursor.coldDigestKey = coldKey
 
   // The asker has to learn that its question was answered, or it must poll to close its own loop.
   const ackBlock = renderAckReports(state, me, cursor)
@@ -1248,10 +1213,16 @@ function knownTargets(state) {
   const sids = new Set()
   const names = new Set()
   const titleCounts = new Map()
+  const idsByName = new Map()
   const advisorTargets = new Set(state.advisors)
   const workerNames = new Set()
   const noteName = (sid, name) => {
-    if (typeof name === 'string' && name) (state.advisors.has(sid) ? advisorTargets : workerNames).add(name)
+    if (typeof name !== 'string' || !name) return
+    const namesForMode = state.advisors.has(sid) ? advisorTargets : workerNames
+    namesForMode.add(name)
+    if (!sid) return
+    if (!idsByName.has(name)) idsByName.set(name, new Set())
+    idsByName.get(name).add(sid)
   }
   const sessions = readJson(SESSIONS_FILE, {})
   for (const sid of Object.keys(sessions)) {
@@ -1273,7 +1244,79 @@ function knownTargets(state) {
     if (post.from?.name) names.add(post.from.name)
   }
   for (const name of workerNames) if (!state.advisors.has(name)) advisorTargets.delete(name)
-  return { sids, names, titleCounts, advisorTargets }
+  return { sids, names, titleCounts, advisorTargets, idsByName }
+}
+
+/** Whether a post can request a follow-up in a single named session. */
+function canWakeRecipient(kind, targets) {
+  return (kind === 'ask' || kind === 'decision') && targets.length === 1 && !/^[*@#]/.test(targets[0])
+}
+
+/** Request one follow-up for a verified, explicitly dispatched task. */
+function wakeTaskRecipient(event) {
+  const [target] = event.to
+  const pending = '消息已保存，接收会话下次运行时可查看。'
+  try {
+    const state = fold(readLog().events)
+    const known = knownTargets(state)
+    const candidates = new Set(known.idsByName.get(target))
+    if (known.sids.has(target)) candidates.add(target)
+    if (candidates.size !== 1) return `目标有歧义或无法定位，请使用会话 ID。${pending}`
+    const [sid] = candidates
+    if (sid === event.from.sid || state.advisors.has(sid)) return `此目标不适用自动启动。${pending}`
+    const agent = liveAgents.list().find(item => item.session?.id === sid)
+    if (!agent || agent.session.header?.origin === 'subagent' || typeof agent.followup !== 'function') {
+      return `接收会话当前不可启动。${pending}`
+    }
+    if (agent.status !== 'idle' && agent.status !== 'running') return `接收会话当前不可启动。${pending}`
+    const wasRunning = agent.status === 'running'
+    const me = { ...identityOf(agent), roles: liveRoles(state, sid), topics: subscribedTopics(state, sid) }
+    if (!routedTo(state, event, me)) return `目标当前无法接收这条消息。${pending}`
+    agent.followup({
+      id: crypto.randomUUID(), role: 'user', source: { kind: 'coord-bus' },
+      content: [{ type: 'text', text: `协调板收到会话「${clip(event.from.name, 80)}」派发的任务 [${event.id}]。用 coord_read(id="${event.id}") 查看任务及其当前状态，在现有权限和用户授权范围内处理，完成后回执。` }],
+    })
+    return wasRunning
+      ? '已为接收会话排入后续一轮，当前任务继续运行。'
+      : '已请求接收会话启动处理，结果以对方回执为准。'
+  } catch {
+    return `接收会话启动请求失败。${pending}`
+  }
+}
+
+/**
+ * Record every session that is open right now, so a message can reach it by its title
+ * even when it never ran a step since this board was installed.
+ * Subagents are skipped: their titles belong to their caller's work, not the board.
+ * @returns how many sessions were added or refreshed.
+ */
+function discoverLiveSessions() {
+  let agents
+  try {
+    agents = liveAgents.list() ?? []
+  } catch {
+    return 0
+  }
+  const known = readJson(SESSIONS_FILE, {})
+  let changed = 0
+  for (const agent of agents) {
+    const session = agent?.session
+    const sid = session?.id === undefined ? '' : String(session.id)
+    if (sid === '' || session.header?.origin === 'subagent') continue
+    const title = titleOf(session)
+    const previous = known[sid]
+    if (previous !== undefined && previous.ws === (session.header?.cwd ?? '') && previous.title === title) continue
+    known[sid] = { ws: session.header?.cwd ?? '', title, seen: isoLocal(new Date()) }
+    changed += 1
+  }
+  if (changed > 0) {
+    try {
+      writeJsonAtomic(SESSIONS_FILE, known)
+    } catch {
+      return 0
+    }
+  }
+  return changed
 }
 
 /** Validate targets against roles, sessions and topic syntax; return warnings for the receipt. */
@@ -1301,7 +1344,8 @@ function resolveTargets(targets, state, known) {
     if (known.advisorTargets.has(target)) throw new Error(`「${target}」处于顾问模式，请将协调消息发给当前接手人。`)
     if (!known.sids.has(target) && !known.names.has(target)) {
       const listed = [...known.names].slice(0, 10).join('、') || '（还没有其它会话登记）'
-      throw new Error(`"${target}" 不是已登记的会话。可用：${listed}、@角色、#主题、*`)
+      throw new Error(`找不到会话「${target}」：它当前没有打开，或从没在这里跑过一轮。`
+        + `打开该会话发一句话即可登记，之后就能按名字投递。可用：${listed}、@角色、#主题、*`)
     }
     const shared = known.titleCounts.get(target) ?? 0
     if (shared > 1) {
@@ -1347,6 +1391,7 @@ function toolDefinitions() {
           kind: { type: 'string', enum: KINDS, description: 'notify (default) for progress, ask for a question that needs an answer, decision for a ruling, reply for an answer to an ask.' },
           topic: { type: 'string', description: 'Short label used by the unread digest and by coord_read filtering.' },
           needBy: { type: 'string', description: 'ISO-8601 deadline for an answer. An ask past it stays flagged as overdue until acknowledged.' },
+          wake: { type: 'boolean', description: 'Defaults to true for an ask or decision sent to one named session or session ID. A loaded recipient starts a turn when idle or queues a follow-up when busy. Set false for silent delivery.' },
           ref: { type: 'string', description: 'Id of the message this one answers.' },
           key: {
             type: 'string',
@@ -1374,8 +1419,12 @@ function toolDefinitions() {
           throw new Error('needBy 只对 kind=ask 有意义')
         }
         ensureDirs()
+        // Open sessions become addressable by title before validation runs, so a chat that
+        // never took a step since install is not reported as "not registered".
+        discoverLiveSessions()
         const state = fold(readLog().events)
         const targets = normalizeTargets(args?.to)
+        const wake = args?.wake !== false && canWakeRecipient(kind, targets)
         const supersedes = (Array.isArray(args?.supersedes) ? args.supersedes : [])
           .filter(id => typeof id === 'string' && id.trim() !== '')
           .map(id => id.trim())
@@ -1398,11 +1447,15 @@ function toolDefinitions() {
           ...topic !== undefined ? { topic } : {},
           ...needBy !== undefined ? { need_by: needBy } : {},
           ...typeof args?.ref === 'string' && args.ref.trim() !== '' ? { ref: args.ref.trim() } : {},
+          ...wake ? { wake: true } : {},
           text: body,
           hash: contentHash(body),
         })
         const { verification, warnings } = appendWorkEvent(event)
         let note = warnings.length > 0 ? `\n${warnings.join('\n')}` : ''
+        if (wake) {
+          note += verification.verified ? `\n${wakeTaskRecipient(event)}` : '\n写入校验未通过，未请求启动接收会话。'
+        }
         const archived = withLock(archiveOldShards)
         if (archived.length > 0) note += `\n已归档旧月份：${archived.join(' ')}`
         if (supersedes.length > 0) note += `\n已取代：${supersedes.join(' ')}`
@@ -1801,6 +1854,10 @@ function continueTransfer(agent, { role, cardAvailable }) {
 export function apply(ctx) {
   registerBoardPanel(ctx, readLog, fold, () => readJson(SESSIONS_FILE, {}), readNames)
   registerOwnerTakeover(ctx)
+  ctx.inject(['agents'], scoped => {
+    liveAgents.list = () => scoped.agents.list()
+    return () => { liveAgents.list = () => [] }
+  })
   for (const definition of toolDefinitions()) {
     ctx.tools.register(definition)
   }
@@ -1812,7 +1869,7 @@ export function apply(ctx) {
     text: ({ agent } = {}) => fold(readLog().events).advisors.has(agent?.session?.id) ? ADVISOR_NOTICE : [
       '【协调板·公约】本 profile 的会话共用一块协调板，每个会话都要遵守：',
       `1 收：未读由插件自动投递（最多 ${DIGEST_MAX_LINES} 条、只含近 ${HOT_HOURS} 小时），不要轮询、不要全量读取。`,
-      '2 发：coord_post；to=某个会话名就是私聊，只有它看得到；`*` 和 `#主题` 是公开的。',
+      '2 发：coord_post；to=某个会话名就是私聊，只有它看得到，定向提问和决策会请求对方启动或排队。`*` 和 `#主题` 是公开的、不自动唤醒。',
       '3 办：投递不等于办完。办完必须 coord_ack(id,"done") 并写结果或文件路径；结论变了用 coord_post(supersedes=[旧 id]) 让旧条失效，别让它继续挂着误导人。',
       '3b 结论：定了事就用 coord_post(kind="decision", key="主题键", text="结论")；同 key 的新结论自动让旧的失效。要动手先 coord_read(state=true) 看当前真值，别按旧假设干。',
       '4 名：显示名取用户在 DSH 里给会话起的标题；`@角色` 送给当前持有该角色的会话。',
