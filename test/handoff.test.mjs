@@ -27,7 +27,9 @@ async function openBoard(t) {
     tools: { register: tool => tools.set(tool.name, tool) },
     systemPrompt: { section() {} },
     inject(_dependencies, register) {
-      register({ connection: { fetch: { register(route) { routes.set(route.path, route) } } }, agents })
+      register({ connection: { fetch: { register(route) { routes.set(route.path, route) } } },
+        agents: { get: id => agents.get(id), turnBoundaryOf: () => ({ lastTurn: 1 }) },
+        sessions: { flush: async () => true }, sessionPersistence: { stat: id => ({ header: { id }, location: { kind: 'jsonl' } }) } })
     },
     on: (name, callback) => hooks.set(name, callback),
   })

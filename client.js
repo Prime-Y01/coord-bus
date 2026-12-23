@@ -6,24 +6,26 @@ window.__ModuleLoader__.load({
     const id = 'coord-bus'
     const dictionaries = {
       en: {
-        advisorMode: 'Advisor mode', modeFor: 'Current chat', enterAdvisor: 'Release roles and enter advisor mode', resumeCoord: 'Resume coordination', advisorEffects: 'You can keep chatting and read the board. Automatic board updates pause, and this chat cannot post, acknowledge messages, or claim roles until you resume coordination.', releaseScope: 'Roles to release', releasedScope: 'Roles released', noLeases: 'This chat holds no active role leases.', savedCard: 'Saved handoff card', unsavedCard: 'No saved handoff card', cardScope: 'The next holder gets only that role’s latest saved handoff card. Chat history and unsaved work stay outside the handoff.', resumeScope: 'Resuming restores board updates and coordination actions. Released roles must be claimed again.', modeBusy: 'This chat is working. Wait for the current turn to finish, then retry.', modeLoading: 'Checking session mode…', modeFailed: 'Could not verify this chat’s coordination mode. Refresh before trying again.', modeSaving: 'Updating mode…', advisorEntered: 'Advisor mode is on', coordResumed: 'Coordination resumed', modeStale: 'The active roles changed. Refresh to review them before confirming.', advisorTransfer: 'Choose Resume coordination beside the message box before taking over a role.',
+        advisorMode: 'Advisor mode', modeFor: 'Current chat', enterAdvisor: 'Release roles and enter advisor mode', resumeCoord: 'Resume coordination', advisorEffects: 'An advisor can chat, read the board and answer private consultations and handoff questions. Regular work updates pause. Resume coordination to dispatch work, acknowledge messages or claim roles.', releaseScope: 'Roles to release', releasedScope: 'Roles released', noLeases: 'This chat holds no active role leases.', savedCard: 'Saved handoff card', unsavedCard: 'No saved handoff card', cardScope: 'The next holder can ask this chat for a handoff summary and receive its saved card.', resumeScope: 'Resuming restores board updates and coordination actions. Released roles must be claimed again.', modeBusy: 'This chat is working. Wait for the current turn to finish, then retry.', modeLoading: 'Checking session mode…', modeFailed: 'Could not verify this chat’s coordination mode. Refresh before trying again.', modeSaving: 'Updating mode…', advisorEntered: 'Advisor mode is on', coordResumed: 'Coordination resumed', modeStale: 'The active roles changed. Refresh to review them before confirming.', advisorTransfer: 'Choose Resume coordination beside the message box before taking over a role.',
+        sessionNotSaved: 'The receiving session could not be saved. The role has not moved. Reopen the picker and retry.',
         panel: 'Coordination board', refresh: 'Refresh', loading: 'Loading…', failed: 'Could not load the board.', forbidden: 'Owner access required.', retry: 'Retry', updated: 'Updated', corrupt: 'Unreadable log entries skipped',
         waiting: 'Awaiting delivery', delivered: 'Shown in digest', overdue: 'Overdue', receipts: 'Receipts',
         actions: 'Recent actions', decisions: 'Current decisions', requests: 'Open requests', actors: 'Active sessions', where: 'To take over a role, open the receiving chat and choose Take over role beside the message box.', empty: 'No entries.', noMatch: 'No matches.', filter: 'Filter loaded entries', shown: 'shown of',
         notify: 'Message', ask: 'Question', decision: 'Decision', reply: 'Reply', claim: 'Role claimed', release: 'Role released', handoff: 'Role handoff', acked: 'Accepted', blocked: 'Blocked', done: 'Completed', due: 'Due',
-        takeover: 'Take over role', destination: 'Receiving chat', source: 'Previous holder', role: 'Role', choose: 'Select a role', none: 'No roles to take over. An expired role without a handoff card can be claimed directly with coord_claim.', until: 'Lease active until', ended: 'Lease ended', card: 'Handoff card', noCard: 'No handoff card',
-        confirm: 'Transfer role', liveConfirm: 'Transfer active role', continueWork: 'Start work from the handoff card in this chat', close: 'Close', sending: 'Transferring…', success: 'Role transferred', stale: 'The role has changed. Refresh and select it again.', missing: 'Open a connected main chat and retry. A new draft may need its first message.', transferError: 'Could not verify the transfer. Refresh to check ownership.',
-        requested: 'Continuation requested.', busy: 'This chat is busy. Continue when ready.', unavailable: 'Continuation unavailable.', 'no-card': 'There is no card to continue from.', 'followup-failed': 'Could not start continuation.', 'not-requested': 'Continuation was not requested.', pending: 'Remaining work', redlines: 'Restrictions', backups: 'Backups', live: 'Live state',
+        takeover: 'Take over role', destination: 'Receiving chat', source: 'Previous holder', role: 'Role', choose: 'Select a role', none: 'No retired advisors or released handoffs available.', showLive: 'Show active leases', hideLive: 'Hide active leases', advisorSource: 'Retired advisor', releasedSource: 'Released with card', until: 'Lease active until', ended: 'Lease ended', card: 'Handoff card', noCard: 'No handoff card',
+        confirm: 'Transfer role', liveConfirm: 'Transfer active role', continueWork: 'Ask the previous holder for a handoff and continue in this chat', close: 'Close', sending: 'Transferring…', success: 'Role transferred', stale: 'The role has changed. Refresh and select it again.', missing: 'Select a workspace, then open the receiving chat and retry.', transferError: 'Could not verify the transfer. Refresh to check ownership.',
+        advisorUnavailable: 'The previous holder is currently unavailable.', 'awaiting-reply': 'Asked the previous holder. Waiting for their reply.', deferred: 'Continuation is saved for a later turn.', requested: 'The receiving chat was asked to continue.', busy: 'This chat is busy. Continue when ready.', unavailable: 'Continuation unavailable.', 'no-card': 'The previous holder is unavailable and there is no saved handoff card.', 'followup-failed': 'Could not start continuation.', 'not-requested': 'Continuation was not requested.', pending: 'Remaining work', redlines: 'Restrictions', backups: 'Backups', live: 'Live state',
       },
       zh: {
-        advisorMode: '顾问模式', modeFor: '当前会话', enterAdvisor: '释放角色并进入顾问模式', resumeCoord: '恢复协作', advisorEffects: '你可以继续对话、查阅协调板。会话将暂停接收协调板自动投递，恢复协作后才能发消息、回执和认领角色。', releaseScope: '将释放的角色', releasedScope: '已释放的角色', noLeases: '本会话没有有效的角色租约。', savedCard: '有已保存的交接卡', unsavedCard: '无已保存的交接卡', cardScope: '接手者只会收到该角色最近保存的交接卡。交接范围不包括聊天记录和未保存的工作。', resumeScope: '恢复后可再次接收自动投递、发消息、回执和认领角色。已释放的角色需要重新认领。', modeBusy: '本会话正在工作，请等当前轮次结束后重试。', modeLoading: '正在读取会话模式…', modeFailed: '无法确认本会话的协作模式，请刷新后重试。', modeSaving: '正在切换模式…', advisorEntered: '已进入顾问模式', coordResumed: '已恢复协作', modeStale: '有效角色已变化，请刷新后核对并确认。', advisorTransfer: '请先点击输入框旁的「恢复协作」，再接手角色。',
+        advisorMode: '顾问模式', modeFor: '当前会话', enterAdvisor: '释放角色并进入顾问模式', resumeCoord: '恢复协作', advisorEffects: '顾问可以聊天、查阅协调板，并答复定向请教或交接问题。常规工作消息暂停投递；恢复协作后可派工、回执和认领角色。', releaseScope: '将释放的角色', releasedScope: '已释放的角色', noLeases: '本会话没有有效的角色租约。', savedCard: '有已保存的交接卡', unsavedCard: '无已保存的交接卡', cardScope: '接手者可以向本会话询问交接摘要，并领取本会话保存的角色交接卡。', resumeScope: '恢复后可再次接收自动投递、发消息、回执和认领角色。已释放的角色需要重新认领。', modeBusy: '本会话正在工作，请等当前轮次结束后重试。', modeLoading: '正在读取会话模式…', modeFailed: '无法确认本会话的协作模式，请刷新后重试。', modeSaving: '正在切换模式…', advisorEntered: '已进入顾问模式', coordResumed: '已恢复协作', modeStale: '有效角色已变化，请刷新后核对并确认。', advisorTransfer: '请先点击输入框旁的「恢复协作」，再接手角色。',
+        sessionNotSaved: '接收会话未能保存，角色仍由原会话持有。请重新打开列表再试。',
         panel: '协调板', refresh: '刷新', loading: '正在读取…', failed: '读取协调板失败。', forbidden: '仅配置所有者可用。', retry: '重试', updated: '更新于', corrupt: '已跳过无法读取的日志条目',
         waiting: '等待投递', delivered: '已列入摘要', overdue: '已超期', receipts: '回执',
         actions: '最近动态', decisions: '当前结论', requests: '待答提问', actors: '活跃会话', where: '要接手角色，请打开接收会话，点击输入框旁的「接手角色」。', empty: '暂无记录。', noMatch: '无匹配记录。', filter: '筛选已加载的记录', shown: '条，共',
         notify: '通知', ask: '提问', decision: '结论', reply: '回复', claim: '认领角色', release: '释放角色', handoff: '交接角色', acked: '已接手', blocked: '被阻塞', done: '已完成', due: '截止',
-        takeover: '接手角色', destination: '接收会话', source: '原持有者', role: '角色', choose: '选择角色', none: '暂无可接手的角色。已过期且没有交接卡的角色，直接用 coord_claim 认领即可。', until: '当前租约有效至', ended: '租约已结束', card: '交接卡', noCard: '无交接卡',
-        confirm: '确认接手', liveConfirm: '确认接管有效租约', continueWork: '让本会话接手后按交接卡继续工作', close: '关闭', sending: '正在交接…', success: '已接手角色', stale: '角色归属已变化，请刷新后重新选择。', missing: '请打开已连接的主会话后重试。新建的空白会话可能需要先发送第一条消息。', transferError: '无法确认交接结果，请刷新并核对归属。',
-        requested: '已请求继续工作。', busy: '本会话正忙，可稍后继续。', unavailable: '当前无法启动后续工作。', 'no-card': '没有可继续执行的交接卡。', 'followup-failed': '启动后续工作失败。', 'not-requested': '未请求启动后续工作。', pending: '待办', redlines: '限制', backups: '备份', live: '运行状态',
+        takeover: '接手角色', destination: '接收会话', source: '原持有者', role: '角色', choose: '选择角色', none: '暂无已退任顾问的角色或主动交出的交接卡。', showLive: '查看有效租约', hideLive: '收起有效租约', advisorSource: '已退任顾问', releasedSource: '已交卡释放', until: '当前租约有效至', ended: '租约已结束', card: '交接卡', noCard: '无交接卡',
+        confirm: '确认接手', liveConfirm: '确认接管有效租约', continueWork: '向原持有者询问交接情况，让本会话接续工作', close: '关闭', sending: '正在交接…', success: '已接手角色', stale: '角色归属已变化，请刷新后重新选择。', missing: '请选择工作区，打开接收任务的主会话后重试。', transferError: '无法确认交接结果，请刷新并核对归属。',
+        advisorUnavailable: '原持有者当前不可用。', 'awaiting-reply': '已向原持有者询问，正在等待答复。', deferred: '接续请求已保留，待后续轮次处理。', requested: '已通知接收会话继续工作。', busy: '本会话正忙，可稍后继续。', unavailable: '当前无法启动后续工作。', 'no-card': '原持有者当前不可用，暂无已保存的交接卡。', 'followup-failed': '启动后续工作失败。', 'not-requested': '未请求启动后续工作。', pending: '待办', redlines: '限制', backups: '备份', live: '运行状态',
       },
     }
     const css = `
@@ -145,7 +147,7 @@ window.__ModuleLoader__.load({
     function TransferDialog({ sessionId, t, language, close, selected, recipient }) {
       const dialog = React.useRef(null)
       const inflight = React.useRef(false)
-      const [continueWork, setContinue] = React.useState(false)
+      const [continueWork, setContinue] = React.useState(true)
       const [busy, setBusy] = React.useState(false)
       const [failure, setFailure] = React.useState('')
       const [result, setResult] = React.useState(null)
@@ -160,13 +162,19 @@ window.__ModuleLoader__.load({
         inflight.current = true
         setBusy(true)
         try {
-          const response = await request('takeover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, role: selected.role, expectedClaimId: selected.claimId, confirmed: true, continueWork }) })
+          const response = await request('takeover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, role: selected.role, expectedClaimId: selected.claimId, confirmed: true, continueWork, consultAdvisor: continueWork }) })
           if (!response.ok) {
-            const error = response.status === 409 ? await response.json().catch(() => ({})) : {}
-            setFailure(error?.code === 'advisor' ? 'advisorTransfer' : ({ 401: 'forbidden', 403: 'forbidden', 404: 'missing', 409: 'stale' })[response.status] || 'transferError')
+            const error = await response.json().catch(() => ({}))
+            const known = { advisor: 'advisorTransfer', session_not_saved: 'sessionNotSaved' }
+            setFailure(known[error?.code] || ({ 401: 'forbidden', 403: 'forbidden', 404: 'missing', 409: 'stale' })[response.status] || 'transferError')
             return
           }
-          setResult(await response.json())
+          const outcome = await response.json()
+          if (outcome?.role !== selected.role || outcome.sessionId !== sessionId || !outcome.claimId) {
+            setFailure('transferError')
+            return
+          }
+          setResult(outcome)
         } catch {
           setFailure('transferError')
         } finally {
@@ -177,9 +185,10 @@ window.__ModuleLoader__.load({
       const title = React.useId()
       return h('dialog', { ref: dialog, className: 'coord-dialog', 'aria-labelledby': title, onCancel: event => { event.preventDefault(); if (!inflight.current) close() } },
         h('h2', { id: title }, `${t(result ? 'success' : 'takeover')} · ${selected.role}`),
-        h('p', { className: 'coord-meta' }, `${t('destination')} · ${recipient || sessionId}`),
+        h('p', { className: 'coord-meta' }, `${t('destination')} · ${result?.destinationTitle || recipient || sessionId}`),
         result ? h(React.Fragment, null,
-          h('p', { role: 'status' }, t(result.continuation === 'failed' ? 'followup-failed' : result.continuation || 'not-requested')),
+          h('p', { role: 'status' }, result.consultation === 'unavailable' && result.continuation !== 'no-card' && `${t('advisorUnavailable')} `,
+            t(({ failed: 'followup-failed', pending: 'deferred' })[result.continuation] || result.continuation || 'unavailable')),
           result.card && h('details', { open: true }, h('summary', null, t('card')),
             h('dl', null, ['done', 'pending', 'redlines', 'backups', 'live'].filter(key => result.card[key]).map(key =>
               h(React.Fragment, { key }, h('dt', null, t(key)), h('dd', null, result.card[key])))))) :
@@ -188,7 +197,7 @@ window.__ModuleLoader__.load({
             h('p', null, `${t('source')} · ${selected.holderName}`),
             h('p', null, live ? `${t('until')} ${new Date(selected.leaseUntil).toLocaleString(language)}` : t('ended')),
             h('p', null, t(selected.cardAvailable ? 'card' : 'noCard')),
-            selected.cardAvailable && h('label', null, h('input', { type: 'checkbox', checked: continueWork, disabled: busy || !!failure, onChange: event => setContinue(event.target.checked) }), ' ', t('continueWork'))),
+            h('label', null, h('input', { type: 'checkbox', checked: continueWork, disabled: busy || !!failure, onChange: event => setContinue(event.target.checked) }), ' ', t('continueWork'))),
         h('footer', null, h('button', { type: 'button', disabled: busy, onClick: close, autoFocus: true }, t('close')),
           !result && !failure && h('button', { type: 'button', disabled: busy, onClick: transfer }, busy ? t('sending') : t(live ? 'liveConfirm' : 'confirm'))))
     }
@@ -284,6 +293,7 @@ window.__ModuleLoader__.load({
 
     function RolePicker({ sessionId, t, anchor, choose, closed, pickerId }) {
       const picker = React.useRef(null)
+      const [showLive, setShowLive] = React.useState(false)
       const { snapshot, loading, error, refresh } = useBoard()
       React.useLayoutEffect(() => {
         const menu = picker.current
@@ -315,15 +325,15 @@ window.__ModuleLoader__.load({
           window.removeEventListener('scroll', position, true)
         }
       }, [anchor])
-      const now = Date.now()
-      // Only roles worth transferring: one with a saved card, or one another session is
-      // actively holding. An expired role without a card has nothing to inherit and can be
-      // claimed directly with coord_claim, so listing it is pure noise.
-      const roles = (snapshot?.roles || []).filter(role => {
-        const live = Date.parse(role.leaseUntil) > now
-        if (role.holderId === sessionId && live) return false
-        return role.cardAvailable === true || live
-      })
+      const candidates = (snapshot?.roles || []).filter(row => row.holderId !== sessionId)
+      const handoffs = candidates.filter(row => row.kind === 'advisor' || row.kind === 'released')
+      const liveRoles = candidates.filter(row => row.kind === 'live' && Date.parse(row.leaseUntil) > Date.now())
+      function choice(row) {
+        const label = row.kind === 'advisor' ? t('advisorSource') : row.kind === 'released' ? t('releasedSource') : t('liveConfirm')
+        return h('button', { key: row.claimId, type: 'button', title: `${row.holderName} · ${row.role} · ${label}`,
+          onClick: () => choose(row, snapshot?.actors?.rows?.find(actor => actor.id === sessionId)?.actor) },
+          h('strong', { className: 'coord-picker-label' }, row.holderName), h('span', { className: 'coord-picker-label coord-picker-note' }, row.role))
+      }
       function navigate(event) {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
         const buttons = Array.from(picker.current.querySelectorAll('button:not(:disabled)'))
@@ -338,11 +348,12 @@ window.__ModuleLoader__.load({
         onBlur: event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== anchor.current) closed()
         } },
-        (loading || error || roles.length === 0) && h('p', { className: 'coord-picker-status', role: 'status' }, t(loading ? 'loading' : error || 'none')),
+        (loading || error || handoffs.length === 0) && h('p', { className: 'coord-picker-status', role: 'status' }, t(loading ? 'loading' : error || 'none')),
         error && h('button', { type: 'button', onClick: refresh }, t('retry')),
-        !loading && !error && roles.map(role => h('button', { key: role.claimId, type: 'button', title: `${role.role} · ${role.holderName}`,
-          onClick: () => choose(role, snapshot?.actors?.rows?.find(row => row.id === sessionId)?.actor) },
-          h('strong', { className: 'coord-picker-label' }, role.role), h('span', { className: 'coord-picker-label coord-picker-note' }, role.holderName))))
+        !loading && !error && handoffs.map(choice),
+        !loading && !error && liveRoles.length > 0 && h('button', { type: 'button', 'aria-expanded': showLive,
+          onClick: () => setShowLive(value => !value) }, `${t(showLive ? 'hideLive' : 'showLive')} (${liveRoles.length})`),
+        !loading && !error && showLive && liveRoles.map(choice))
     }
 
     function ComposerAction({ sessionId, t, useLocale, useSession }) {

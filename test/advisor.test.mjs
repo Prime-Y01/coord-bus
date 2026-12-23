@@ -23,7 +23,9 @@ async function fixture(t) {
     const host = await import(`../index.js?fixture=${randomUUID()}`)
     host.apply({ tools: { register: tool => tools.set(tool.name, tool) },
       systemPrompt: { section: value => { section = value } }, on: (name, callback) => hooks.set(name, callback),
-      inject(_deps, fn) { fn({ agents, connection: { fetch: { register: route => routes.set(route.path, route) } } }) },
+      inject(_deps, fn) { fn({ agents: { get: id => agents.get(id), turnBoundaryOf: () => ({ lastTurn: 1 }) },
+        sessions: { flush: async () => true }, sessionPersistence: { stat: id => ({ header: { id }, location: { kind: 'jsonl' } }) },
+        connection: { fetch: { register: route => routes.set(route.path, route) } } }) },
     })
   }
   await reload()

@@ -11,6 +11,43 @@ function broadcast(post) {
   return post?.kind === 'post' && (post.to === '*' || (Array.isArray(post.to) && post.to.includes('*')))
 }
 
+// Board events are in append order, including claims made in the same second.
+// Only a retained claim identifies the prior holder. A role name in a title or
+// a handoff card from an earlier holder does not establish ownership.
+export function transferCandidates(events, state, now = Date.now()) {
+  const holders = new Map(), cards = new Map(), releaseCards = new Set()
+  for (let index = 0; index < events.length; index++) {
+    const event = events[index]
+    if (event.kind === 'claim') {
+      if (holders.has(event.role) && holders.get(event.role) !== event.from?.sid) cards.delete(event.role)
+      holders.set(event.role, event.from?.sid)
+    } else if (event.kind === 'post' && event.msg_kind === 'handoff' && !state.superseded.has(event.id)) {
+      if (!['done', 'pending', 'redlines', 'backups', 'live'].some(key => typeof event.handoff?.[key] === 'string' && event.handoff[key].trim())) {
+        cards.delete(event.role)
+        continue
+      }
+      cards.set(event.role, event)
+      const claim = events[index - 1]
+      if (claim?.kind === 'claim' && claim.from?.sid === event.from?.sid && claim.role === event.role &&
+          Date.parse(claim.lease_until) <= Date.parse(claim.ts)) releaseCards.add(claim.id)
+    }
+  }
+  const candidates = []
+  for (const claim of state.roles.values()) {
+    if (!claim.from?.sid || !claim.role || typeof claim.id !== 'string') continue
+    const latestCard = cards.get(claim.role)
+    const card = latestCard?.from?.sid === claim.from.sid ? latestCard : null
+    let kind
+    if (state.advisors?.has(claim.from.sid)) kind = 'advisor'
+    else if (Date.parse(claim.lease_until) > now) kind = 'live'
+    else if (releaseCards.has(claim.id) && card) kind = 'released'
+    else continue
+    candidates.push({ claim, kind, card })
+  }
+  const rank = { advisor: 0, released: 1, live: 2 }
+  return candidates.sort((a, b) => rank[a.kind] - rank[b.kind] || Date.parse(b.claim.ts) - Date.parse(a.claim.ts))
+}
+
 export function projectBoard(events, state, sessions, names, corrupt = 0) {
   const actions = [], decisions = [], requests = []
   const acknowledgements = new Map()
@@ -88,17 +125,11 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
   }
   const roster = [...actors.values()].sort((a, b) => b.at.localeCompare(a.at))
   for (const row of roster) row.roles = row.roles.slice(0, LIMIT)
-  const cards = new Set()
-  for (const post of state.posts.values()) {
-    if (post.msg_kind === 'handoff' && !state.superseded.has(post.id)) cards.add(post.role)
-  }
-  const roles = claims.slice().reverse().flatMap(claim => {
-    const holderId = text(claim.from?.sid, 100)
-    const role = text(claim.role, 24)
-    if (!holderId || !role || typeof claim.id !== 'string') return []
-    return [{ role, claimId: claim.id, holderId,
+  const roles = transferCandidates(events, state, now).map(({ claim, kind, card }) => {
+    const holderId = text(claim.from.sid, 100)
+    return { role: text(claim.role, 24), claimId: claim.id, holderId, kind,
       holderName: text(names[holderId] || sessions[holderId]?.title || claim.from.name || holderId, 100),
-      leaseUntil: time(claim.lease_until), cardAvailable: cards.has(role) }]
+      leaseUntil: time(claim.lease_until), cardAvailable: Boolean(card) }
   })
   return { actions: page(actions), decisions: page(decisions), requests: page(requests), actors: page(roster), roles, corrupt, at: new Date(now).toISOString() }
 }
