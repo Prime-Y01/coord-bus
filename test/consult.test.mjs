@@ -101,7 +101,7 @@ test('consult requires an eligible exact target and bounded private input; faile
   for (const extra of [{ wake: false }, { ref: 'forged' }, { supersedes: [] }, { key: 'public' }]) await assert.rejects(b.ask('adv', 'question', extra))
   await assert.rejects(b.ask('adv', 'x'.repeat(801)), /800/)
   await assert.rejects(b.run('adv', 'post', { kind: 'consult', to: 'adv2', text: 'delegate' }), /顾问/)
-  await assert.rejects(b.run('asker', 'post', { kind: 'ask', to: 'adv', text: 'delegate' }), /consult/)
+  await assert.rejects(b.run('asker', 'post', { kind: 'ask', to: 'adv', text: 'delegate', needBy: '2030-01-01' }), /不接派工/)
   b.services.workspaceRegistry.archivedSessionIds.push('adv')
   await assert.rejects(b.ask())
   b.services.workspaceRegistry.archivedSessionIds.pop()
@@ -123,4 +123,22 @@ test('consult requires an eligible exact target and bounded private input; faile
   assert.match(await b.digest('adv'), /new question/)
   assert.equal(await b.digest('adv'), '')
   assert.deepEqual(b.queue('asker'), [])
+})
+
+test('direct notify and ask become private advice, never work; silent chat stays silent and scoped', async t => {
+  const b = await fixture(t)
+  await b.mode('adv', 'retire'); await b.mode('adv2', 'retire')
+  const send = extra => b.run('asker', 'post', { to: 'Retired advisor', text: 'chat-only', ...extra })
+  for (const extra of [{ kind:'decision' }, { to:'Shared' }, { to:'adv,other' }, { to:'*,adv' }, { topic:'task' }, { kind:'ask', key:'work' }]) await assert.rejects(send(extra))
+  b.agents.get('asker').session.header.delegationDepth = 1
+  await assert.rejects(send({}), /主会话/); delete b.agents.get('asker').session.header.delegationDepth
+  assert.match(await send({ wake:false }), /下次运行/); assert.equal(b.queue('adv').length,0)
+  const thread = b.events().find(e=>e.kind==='consult-request')
+  assert.match(await b.digest('adv'), /不执行.*chat-only/s)
+  await b.answer(thread.id, 'chat-private-reply'); assert.match(await b.digest('asker'), /chat-private-reply/)
+  assert.match(await send({kind:'ask',text:'experience-question'}), /已通知/)
+  assert.doesNotMatch(await b.digest('other'), /chat-only|experience-question|chat-private-reply/)
+  const board = await (await b.routes.get('/api/coord-bus/board').fetch()).json()
+  assert.equal(board.requests.total,0); assert.doesNotMatch(JSON.stringify(board),/chat-only|experience-question|chat-private-reply/)
+  assert.equal(b.events().filter(e=>e.kind==='post').length,0)
 })

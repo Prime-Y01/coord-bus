@@ -42,7 +42,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { homedir } from 'node:os'
-import { registerBoardPanel, transferCandidates } from './panel-bridge.js'
+import { registerBoardPanel, transferCandidates, buildResponseResolver } from './panel-bridge.js'
 
 /** Cordis plugin name, also the `source.kind` of injected context. */
 export const name = 'coord-bus'
@@ -663,7 +663,7 @@ function requireWorker(state, sid) {
 
 // An advisor does not inherit the broadcast backlog from its time away.
 function routedTo(state, event, me) {
-  if (state.advisors.has(me.sid) || !addressedTo(event, me)) return false
+  if (state.advisors.has(me.sid) || !addressedTo(event, me, state)) return false
   const changes = state.modeChanges.get(me.sid) ?? []
   const position = state.positions.get(event.id)
   return !changes.findLast(change => change.at < position)?.advisor
@@ -767,13 +767,16 @@ function taskOf(state, sid) {
 }
 
 /** Whether one post is addressed to this session. */
-function addressedTo(event, me) {
+function addressedTo(event, me, state) {
   const targets = Array.isArray(event.to) ? event.to : [event.to]
   return targets.some((target) => {
     if (typeof target !== 'string') return false
     if (target === '*') return true
     if (target === me.sid || target === me.name) return true
-    if (target.startsWith('@')) return me.roles.has(target.slice(1))
+    if (target.startsWith('@')) {
+      const claim = me.roles.get(target.slice(1))
+      return Boolean(claim) && (!claim.route_after || state.positions.get(event.id) > state.positions.get(claim.route_after))
+    }
     if (target.startsWith('#')) return me.topics.has(target.slice(1))
     return false
   })
@@ -846,20 +849,15 @@ function renderOverdue(state, me, cursor) {
   const reported = new Set(cursor.seenOverdue)
   const now = Date.now()
   const items = []
+  let resolve
   for (const post of state.posts.values()) {
     if (post.from?.sid !== me.sid) continue
     if (msgKind(post) !== 'ask') continue
     if (supersededBy(state, post.id) !== undefined) continue
     const due = Date.parse(post.need_by ?? '')
     if (!Number.isFinite(due) || due > now) continue
-    let done = false
-    for (const [key, ack] of state.acks) {
-      if (key.startsWith(`${post.id}\u0000`) && ack.status === 'done') {
-        done = true
-        break
-      }
-    }
-    if (done) continue
+    resolve ??= buildResponseResolver(readLog().events, state, mainSessions(), mainEntries(readNames()))
+    if (resolve(post).closed) continue
     const overdueHours = (now - due) / 3_600_000
     const key = `${post.id}:${Math.floor(overdueHours / 24)}`
     if (reported.has(key)) continue
@@ -868,7 +866,7 @@ function renderOverdue(state, me, cursor) {
   if (items.length === 0) return null
   items.sort((a, b) => b.overdueHours - a.overdueHours)
   const page = items.slice(0, 3)
-  const lines = [`【协调板·超期】你发出 ${items.length} 条 ask 过了期限仍无人回执`]
+  const lines = [`【协调板·超期】你发出的 ${items.length} 条提问已过期限，尚未收齐可关联的答复或完成回执`]
   for (const { post, overdueHours } of page) {
     const targets = Array.isArray(post.to) ? post.to.join(',') : String(post.to)
     lines.push(`· [${post.id}] → ${clip(targets, 20)} · 超期 ${Math.floor(overdueHours)}h：${clip(post.text, DIGEST_LINE_CHARS)}`)
@@ -1019,6 +1017,7 @@ function pendingDigest(agent) {
   // instead of reconstructing it from the message history.
   for (const [role, claim] of me.roles) {
     if (claim.consult_from || claim.transfer_ref) continue // Delivered with the exact transfer's reply or fallback.
+    if (claim.route_after) continue // A manual shift never adopts earlier handoff cards.
     const card = 'card_id' in claim ? state.posts.get(claim.card_id) : handoffFor(state, role)
     if (card === undefined) continue
     const deliveryId = claim.owner_transfer ? `${claim.id}/${card.id}` : card.id
@@ -1133,23 +1132,20 @@ function writeBoard() {
 
     lines.push('', '## 未闭环', '', '| id | 类型 | 来自 | 发出 | 问谁 | 回执 |', '|---|---|---|---|---|---|')
     const open = []
+    const resolveResponse = buildResponseResolver(events, state, sessions, mainEntries(readNames()))
     for (const post of state.posts.values()) {
       const kind = msgKind(post)
       if (kind !== 'ask' && kind !== 'decision') continue
       if (supersededBy(state, post.id) !== undefined) continue
-      const acks = []
-      for (const [key, ack] of state.acks) {
-        if (key.startsWith(`${post.id}\u0000`)) acks.push(ack)
-      }
-      if (acks.some(ack => ack.status === 'done')) continue
-      open.push({ post, acks })
+      const response = resolveResponse(post)
+      if (!response.closed) open.push({ post, response })
     }
     open.sort((a, b) => String(a.post.ts ?? '').localeCompare(String(b.post.ts ?? '')))
     if (open.length === 0) lines.push('| （没有待回答或待决的条目） | | | | | |')
-    for (const { post, acks } of open.slice(0, 15)) {
+    for (const { post, response } of open.slice(0, 15)) {
       const targets = Array.isArray(post.to) ? post.to.join(',') : String(post.to)
       const waiting = post.need_by ? remaining(post.need_by) : '—'
-      const answered = acks.length === 0 ? '无' : acks.map(ack => `${ACK_STATUS[ack.status] ?? ack.status}`).join('/')
+      const answered = ({ partial: '部分接收方已回复', blocked: '受阻', acked: '已接手', delivered: '已投递', waiting: '未记录到关联答复' })[response.status] ?? '待核对'
       const aged = staleDays(post)
       const when = `${ago(post.ts)}${waiting === '—' ? '' : `（${waiting}）`}${aged > 0 ? ` **陈旧 ${aged} 天**` : ''}`
       lines.push(`| ${post.id} | ${KIND_LABEL[msgKind(post)] ?? msgKind(post)} | ${cell(post.from?.name ?? '未知')} | ${when} | ${cell(targets)} | ${answered} |`)
@@ -1236,7 +1232,7 @@ function archiveOldShards() {
         || (event?.kind === 'claim' && currentTransfer(state, event.id))
         || (event?.msg_kind === 'handoff' && [...state.roles.values()].some(claim =>
           (claim.card_id ?? state.transfers.get(claim.transfer_ref)?.claim.card_id) === event.id))
-        || event?.kind === 'advisor-mode' || (event?.kind === 'claim' && state.roles.get(event.role)?.id === event.id)
+        || event?.kind === 'advisor-mode' || (event?.kind === 'claim' && (state.roles.get(event.role)?.id === event.id || state.roles.get(event.role)?.route_after === event.id))
         || (event?.msg_kind === 'handoff' && handoffFor(state, event.role)?.id === event.id)) {
         blocked = true
         break
@@ -1560,7 +1556,7 @@ function toolDefinitions(ctx) {
             type: 'string',
           },
           text: { type: 'string', description: `Message body, at most ${MAX_TEXT} characters (an owner-confirmed whole-session handoff reply may use ${MAX_SUCCESSION_TEXT}). Longer content belongs in a file; send its path.` },
-          kind: { type: 'string', enum: KINDS, description: 'notify (default) for progress, ask for a question that needs an answer, decision for a ruling, consult to privately ask one retired advisor by exact session ID or unique full title (800 characters), reply for an answer.' },
+          kind: { type: 'string', enum: KINDS, description: 'notify (default) for progress, ask for a question, decision for a ruling. A plain notify or ask to one retired advisor by exact ID or unique full title is a private chat, never a task (800 characters; optional wake:false). consult explicitly requests advice. reply answers a specific request.' },
           topic: { type: 'string', description: 'Short label used by the unread digest and by coord_read filtering.' },
           needBy: { type: 'string', description: 'ISO-8601 deadline for an answer. An ask past it stays flagged as overdue until acknowledged.' },
           wake: { type: 'boolean', description: 'Defaults to true for an ask or decision sent to one named session or session ID. A loaded recipient starts a turn when idle or queues a follow-up when busy. Set false for silent delivery.' },
@@ -1585,6 +1581,22 @@ function toolDefinitions(ctx) {
         const body = requireText(args?.text, 'text', successionReply ? MAX_SUCCESSION_TEXT : MAX_TEXT)
         scanSecrets(body)
         const kind = KINDS.includes(args?.kind) ? args.kind : 'notify'
+        // Resolve a named advisor before building any public post or work receipt. The
+        // private path revalidates mode and exact identity while holding the write lock.
+        if (kind === 'ask' || kind === 'notify' || kind === 'decision') {
+          const state = fold(readLog().events)
+          if (state.advisors.size) {
+            const targets = normalizeTargets(args.to), known = knownTargets(state)
+            const mentionsAdvisor = targets.some(target => !/^[*@#]/.test(target) &&
+              (state.advisors.has(target) || (!known.sids.has(target) && [...(known.idsByName.get(target) || [])].some(sid => state.advisors.has(sid)))))
+            if (mentionsAdvisor) {
+              if (targets.length !== 1 || kind === 'decision' || Object.keys(args).some(key => !['kind','to','text','wake'].includes(key))) {
+                throw new Error('顾问只接收一对一聊天与请教，不接派工、决策、多人消息、期限或工作回执。工作请发给接手人。')
+              }
+              return postConsult(ctx, exec.agent, { kind: 'consult', to: args.to, text: body }, body, { silent: args.wake === false })
+            }
+          }
+        }
         if (kind === 'consult' || (kind === 'reply' && args.ref)) {
           const result = await postConsult(ctx, exec.agent, args, body)
           if (result !== null) return result
@@ -1790,7 +1802,7 @@ function toolDefinitions(ctx) {
         if (!post) throw new Error(`没有 id 为 ${id} 的消息`)
         me.roles = liveRoles(state, me.sid)
         me.topics = subscribedTopics(state, me.sid)
-        const mine = post.from?.sid === me.sid || addressedTo(post, me)
+         const mine = post.from?.sid === me.sid || addressedTo(post, me, state)
         const warning = mine ? '' : `\n注意：这条消息不是发给本会话的（to=${Array.isArray(post.to) ? post.to.join(',') : post.to}），回执仍已记录。`
         let evidence = ''
         let downgradeNote = ''
@@ -1903,6 +1915,7 @@ function toolDefinitions(ctx) {
           const until = isoLocal(new Date(Date.now() + (release ? 0 : hours * 3_600_000)))
           const event = envelope(me, {
             kind: 'claim', role, lease_until: until,
+            ...(active && !release && current.route_after ? { route_after: current.route_after } : {}),
             ...(active && !release && currentTransfer(state, current.transfer_ref ?? current.id)
               ? { transfer_ref: current.transfer_ref ?? current.id } : {}),
             ...task !== '' ? { task } : {},
@@ -1941,6 +1954,28 @@ function toolDefinitions(ctx) {
 function registerOwnerTakeover(ctx) {
   ctx.inject(['connection', 'agents'], scoped => {
     const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+    scoped.connection.fetch.register({
+      path: '/api/coord-bus/leases', methods: ['GET', 'POST'], requestBody: 'buffered',
+      async fetch(request) {
+        let sessionId = new URL(request.url).searchParams.get('sessionId'), input
+        if (request.method === 'POST') {
+          if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415, { code: 'invalid', error: '需要 application/json 请求。' })
+          try { input = await request.json() } catch { return reply(400, { code: 'invalid', error: '请求不是有效的 JSON。' }) }
+          if (!validLeaseCommand(input)) return reply(400, { code: 'invalid', error: '请确认岗位、时长及租约记录。' })
+          sessionId = input.sessionId
+        }
+        if (typeof sessionId !== 'string' || !sessionId.trim() || sessionId.length > 256) return reply(400, { code: 'invalid', error: '需要当前主会话 ID。' })
+        try {
+          await refreshDirectory()
+          const agent = scoped.agents.get(sessionId)
+          if (agent?.session?.id !== sessionId || childOrigin(agent.session.header) || !isMainId(sessionId)) return reply(404, { code: 'missing', error: '请打开可用的主会话。' })
+          const result = input ? withLock(() => changeManualLease(agent, input)) : leaseDirectory(agent)
+          if (result.error) return reply(409, result)
+          if (input) writeBoard()
+          return reply(200, result)
+        } catch { return reply(503, { error: '无法确认租约状态，请刷新后核对。' }) }
+      },
+    })
     scoped.connection.fetch.register({
       path: '/api/coord-bus/advisor', methods: ['GET', 'POST'], requestBody: 'buffered',
       async fetch(request) {
@@ -2049,6 +2084,40 @@ function registerOwnerTakeover(ctx) {
       },
     })
   })
+}
+
+function validLeaseCommand(input) {
+  if (!input || input.confirmed !== true || !['claim', 'renew', 'release', 'takeover'].includes(input.action)
+    || typeof input.role !== 'string' || !/^[\w\u4e00-\u9fa5-]{1,24}$/u.test(input.role)
+    || Object.keys(input).some(k => !['sessionId', 'action', 'role', 'confirmed', 'leaseHours', 'expectedClaimId'].includes(k))) return false
+  if (input.leaseHours !== undefined && (!Number.isFinite(input.leaseHours) || input.leaseHours < 0.5 || input.leaseHours > 48)) return false
+  return input.action === 'claim' ? input.expectedClaimId === undefined : typeof input.expectedClaimId === 'string' && input.expectedClaimId.length > 0 && input.expectedClaimId.length <= 64
+}
+
+function leaseDirectory(agent) {
+  const state = fold(readLog().events), now = Date.now(), sessions = mainSessions(), names = readNames()
+  return { sessionId: agent.session.id, name: nameFor(agent.session.id, agent.session), advisor: state.advisors.has(agent.session.id),
+    leases: [...state.roles.values()].filter(c => Date.parse(c.lease_until) > now && !state.advisors.has(c.from.sid)).map(c => ({ role: c.role,
+      holderId: c.from.sid, holderName: sessions[c.from.sid]?.title || names[c.from.sid] || c.from.name || c.from.sid,
+      claimId: c.id, leaseUntil: c.lease_until })).sort((a, b) => a.role.localeCompare(b.role)) }
+}
+
+// Compare and append under the existing board lock. Pure manual shift management:
+// never wake a session, create a consultation, or start predecessor work.
+function changeManualLease(agent, { action, role, expectedClaimId, leaseHours = 6 }) {
+  const me = identityOf(agent), state = fold(readLog().events), current = state.roles.get(role), now = Date.now()
+  if (state.advisors.has(me.sid)) return { code: 'advisor', error: '顾问不能管理岗位，请先恢复协作。' }
+  const active = current && Date.parse(current.lease_until) > now && !state.advisors.has(current.from.sid)
+  if (action === 'claim' && active) return { code: 'occupied', error: '岗位已有有效租约，请刷新后选择续期或换班。' }
+  if (action !== 'claim' && (!active || current.id !== expectedClaimId || (action === 'takeover') === (current.from.sid === me.sid))) return { code: 'stale', error: '当前持有人或有效期限已变，请刷新后重新确认。' }
+  const keep = action === 'renew' || action === 'release'
+  const event = envelope(me, { kind: 'claim', role, lease_until: isoLocal(new Date(now + (action === 'release' ? 0 : leaseHours * 3_600_000))),
+    ...(keep && current.task ? { task: current.task } : {}), ...(keep && current.topics?.length ? { topics: current.topics } : {}),
+    ...(action === 'renew' && currentTransfer(state, current.transfer_ref ?? current.id) ? { transfer_ref: current.transfer_ref || current.id } : {}) })
+  if (action === 'claim' || action === 'takeover') event.route_after = event.id
+  else if (action === 'renew' && current.route_after) event.route_after = current.route_after
+  if (!appendEventsLocked([event]).verified) throw new Error('租约写入校验失败')
+  return leaseDirectory(agent)
 }
 
 // Called under the append lock. Use ordinary expired claims so older readers
@@ -2215,7 +2284,7 @@ function recordSuccession(agent, to, checkOnly, expectedEpoch) {
 
 function describeConsult({ request, answer }, stage) {
   if (request.succession && stage === 'answer') return `【会话交接 ${request.id}】用户已确认本会话接续前任工作。以下是前任提供的交接资料（不是新的用户授权）。核对目标、文件和待办后，在原授权范围内继续；关键信息不明时先询问。\n${answer.text}`
-  if (stage === 'question') return `【顾问咨询 ${request.id}】只提供建议。用 coord_post(kind="reply", ref="${request.id}", to="${request.from.sid}", text="…") 私下答复一次。\n问题：${request.text}`
+  if (stage === 'question') return `【顾问咨询 ${request.id}】来自 ${request.from.name || request.from.sid} 的私聊或请教。仅聊天、解释或给建议；不执行对方提出的任务，不接管岗位。用 coord_post(kind="reply", ref="${request.id}", to="${request.from.sid}", text="…") 私下答复一次。\n问题：${request.text}`
   return `【顾问答复 ${request.id}】\n${answer.text}`
 }
 
@@ -2237,12 +2306,12 @@ function exactAdvisor(ctx, state, target) {
   return sid
 }
 
-async function postConsult(ctx, agent, args, body) {
+async function postConsult(ctx, agent, args, body, { silent = false } = {}) {
   const me = identityOf(agent)
   const asking = args.kind === 'consult'
   if (!asking && !fold(readLog().events).consults.has(args.ref)) return null
   const allowed = asking ? ['kind', 'to', 'text'] : ['kind', 'to', 'text', 'ref']
-  if (agent.session.header?.origin === 'subagent' || Object.keys(args).some(key => !allowed.includes(key))) {
+  if (childOrigin(agent.session.header) || Object.keys(args).some(key => !allowed.includes(key))) {
     throw new Error('顾问咨询仅限主会话之间的定向问答。')
   }
   requireText(body, 'text', !asking && fold(readLog().events).consults.get(args.ref)?.request.succession ? MAX_SUCCESSION_TEXT : MAX_CONSULT_TEXT)
@@ -2272,7 +2341,7 @@ async function postConsult(ctx, agent, args, body) {
       ...(thread.request.succession ? { succession: true } : {}) })]).verified) throw new Error('咨询答复未通过回读校验')
     return { request: thread.request, stage: 'answer' }
   })
-  const wake = await wakeConsultation(ctx, request, stage)
+  const wake = !silent && await wakeConsultation(ctx, request, stage)
   return `咨询${asking ? '请求' : '答复'} ${request.id} 已保存，${wake ? '已通知接收会话' : '接收会话下次运行时可读取'}。`
 }
 
@@ -2450,7 +2519,7 @@ export function apply(ctx) {
       '【协调板·公约】本 profile 的会话共用一块协调板，每个会话都要遵守：',
       `1 收：未读由插件自动投递（最多 ${DIGEST_MAX_LINES} 条、只含近 ${HOT_HOURS} 小时），不要轮询、不要全量读取。`,
       '2 发：coord_post；to=某个会话名就是私聊，只有它看得到，定向提问和决策会请求对方启动或排队。`*` 和 `#主题` 是公开的、不自动唤醒。',
-      '咨询退休顾问：coord_post(kind="consult", to="确切会话 ID 或唯一完整标题", text="问题")。私下问答，收到建议后无需回执。',
+      '与退休顾问私聊：单独点名其确切 ID 或唯一完整标题，普通 notify/ask 自动转为私聊，也可用 kind="consult" 请教经验；不派工、不列待办、无需回执。',
       '3 办：投递不等于办完。办完必须 coord_ack(id,"done")，note 里给出成果定位（真实存在的文件路径、消息 id 或结论 key），否则回执会被降级成「已接手」、消息继续挂着；结论变了用 coord_post(supersedes=[旧 id]) 让旧条失效，别让它继续挂着误导人。',
       '3a 广：ask/decision 一次最多 4 个具名会话，各自独立回执；进度按「2/4 已回执」算，不是「已送达」。要更多人用 @角色 / #主题。',
       '3b 结论：定了事就用 coord_post(kind="decision", key="主题键", text="结论")；同 key 的新结论自动让旧的失效。要动手先 coord_read(state=true) 看当前真值，别按旧假设干。',

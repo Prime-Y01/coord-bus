@@ -48,9 +48,9 @@ export function transferCandidates(events, state, now = Date.now()) {
   return candidates.sort((a, b) => rank[a.kind] - rank[b.kind] || Date.parse(b.claim.ts) - Date.parse(a.claim.ts))
 }
 
-export function projectBoard(events, state, sessions, names, corrupt = 0) {
-  const actions = [], decisions = [], requests = []
-  const modeNames = new Map()
+// One evidence rule for the sidebar and the generated Markdown. Never infer a
+// reply merely because the same two sessions chatted later or reused a topic.
+export function buildResponseResolver(events, state, sessions = {}, names = {}) {
   const acknowledgements = new Map()
   for (const ack of state.acks.values()) {
     if (!statuses.has(ack.status)) continue
@@ -58,38 +58,68 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
     entries.push({ sid: ack.from?.sid, actor: text(ack.from?.name, 100), kind: ack.status, at: time(ack.ts) })
     acknowledgements.set(ack.ref, entries)
   }
+  const currentName = (sid, fallback) => text(sessions[sid]?.title || names[sid] || fallback || sid, 100)
+  const known = new Set([...Object.keys(sessions), ...Object.keys(names)])
+  const byName = new Map(), replies = new Map(), deliveries = new Map()
+  const collect = (map, key, item) => { if (!map.has(key)) map.set(key, []); map.get(key).push(item) }
+  for (const sid of known) collect(byName, currentName(sid), sid)
+  for (const ev of events) {
+    if (!ev.ref || !ev.from?.sid) continue
+    if (ev.kind === 'post' && (ev.msg_kind === 'reply' || ev.msg_kind === 'decision') && !state.superseded.has(ev.id)) collect(replies, ev.ref, ev)
+    if (ev.kind === 'delivered' && ev.listed === true) collect(deliveries, ev.ref, ev)
+  }
+  return function resolve(event) {
+    const sender = event.from?.sid, senderName = event.from?.name
+    const latest = (acknowledgements.get(event.id) || []).filter(r => r.sid && r.sid !== sender).sort((a,b) => b.at.localeCompare(a.at))
+    const targets = [...new Set(Array.isArray(event.to) ? event.to : [event.to])]
+    const delivered = state.delivered?.get(event.id) || new Set()
+    const matches = (replies.get(event.id) || []).filter(r => (event.msg_kind === 'ask' || r.msg_kind === 'reply') && r.from.sid !== sender && [].concat(r.to || []).some(t =>
+      t === sender || (sender && (t === currentName(sender) || t === senderName) && !(byName.get(t) || []).some(id => id !== sender))))
+    const witnesses = [...latest.map(r => [r.sid,r.actor]), ...matches.map(r => [r.from.sid,r.from.name])]
+    const progress = { total: 0, answered: 0, done: 0, acked: 0, blocked: 0, delivered: 0, waiting: 0 }
+    const seen = new Set(), used = new Set()
+    for (const target of targets) {
+      let ids = new Set(), group = false
+      if (target === '*') { group = true; ids = new Set([...delivered,...witnesses.map(([id])=>id)]) }
+      else if (typeof target === 'string' && /^[@#]/.test(target)) {
+        // Mixed routes cannot assign a delivery to a particular role/topic retroactively.
+        group = true; if (targets.length === 1) ids = new Set(delivered)
+      } else if (known.has(target) || delivered.has(target) || witnesses.some(([id])=>id===target)) ids.add(target)
+      else if (targets.length === 1 && delivered.size) ids = new Set(delivered)
+      else {
+        for (const d of deliveries.get(event.id) || []) if (d.from.name === target) ids.add(d.from.sid)
+        if (!ids.size) ids = new Set(byName.get(target) || [])
+        if (!ids.size) for (const [id,title] of witnesses) if (!known.has(id) && title === target) ids.add(id)
+      }
+      ids.delete(sender)
+      if (!group && ids.size !== 1) ids.clear()
+      if (!group && ids.size && seen.has([...ids][0])) continue // title and ID may name the same participant
+      if (!group) for (const id of ids) seen.add(id)
+      const received = latest.filter(r => ids.has(r.sid)); for (const r of received) used.add(r)
+      const answer = matches.some(r=>ids.has(r.from.sid))
+      const bucket = answer ? 'answered' : received.find(r=>r.kind==='done') ? 'done' : received[0]?.kind || ([...ids].some(id=>delivered.has(id)) ? 'delivered' : 'waiting')
+      progress[bucket]++; progress.total++
+    }
+    const complete = progress.answered + progress.done
+    const closed = complete > 0 && complete === progress.total
+    const status = closed ? (progress.answered ? 'answered' : 'done') : complete ? 'partial' : progress.blocked ? 'blocked' : progress.acked ? 'acked' : progress.delivered ? 'delivered' : 'waiting'
+    return { closed, status, progress, receipts: [...used].slice(0, 5).map(({ actor, kind, at }) => ({ actor, kind, at })) }
+  }
+}
+
+export function projectBoard(events, state, sessions, names, corrupt = 0) {
+  const actions = [], decisions = [], requests = [], modeNames = new Map()
   const now = Date.now()
   const currentName = (sid, fallback) => text(sessions[sid]?.title || names[sid] || fallback || sid, 100)
+  const resolve = buildResponseResolver(events, state, sessions, names)
+  const summary = { total: 0, closedByReply: 0, closedByDone: 0, closedMixed: 0, pending: 0, byStatus: {} }
   function addRequest(event, row) {
     if (event.msg_kind !== 'ask' || state.superseded.has(event.id)) return
-    const receipts = acknowledgements.get(event.id) || []
-    const targets = Array.isArray(event.to) ? event.to : [event.to]
-    const directed = targets.length === 1 && typeof targets[0] === 'string' && !/^[*#]/.test(targets[0])
-    const target = targets[0]
-    const delivered = state.delivered?.get(event.id)
-    const latest = receipts.slice().reverse().sort((a, b) => b.at.localeCompare(a.at))
-    let response
-    if (directed && target.startsWith('@')) {
-      response = latest.find(receipt => receipt.sid !== event.from?.sid && delivered?.has(receipt.sid))
-    } else if (directed) {
-      // Once delivered, a later rename must not change which recipient's ack counts.
-      const candidates = new Set(delivered || [])
-      if (!candidates.size) {
-        const known = new Set([...Object.keys(sessions), ...Object.keys(names)])
-        if (known.has(target) || latest.some(receipt => receipt.sid === target)) candidates.add(target)
-        else {
-          for (const sid of known) if (currentName(sid) === target) candidates.add(sid)
-          if (!candidates.size) for (const receipt of latest) if (!known.has(receipt.sid) && receipt.actor === target) candidates.add(receipt.sid)
-        }
-      }
-      candidates.delete(event.from?.sid)
-      candidates.delete(undefined)
-      if (candidates.size === 1) response = latest.find(receipt => candidates.has(receipt.sid))
-    }
-    if (response?.kind === 'done' || (broadcast(event) && latest.some(receipt => receipt.kind === 'done'))) return
-    const status = response?.kind ?? (delivered?.size ? 'delivered' : 'waiting')
-    requests.push({ ...row, ...(broadcast(event) ? { due: time(event.need_by), overdue: Date.parse(event.need_by) <= now } : {}), status,
-      receipts: latest.slice(0, 5).map(({ actor, kind, at }) => ({ actor, kind, at })) })
+    const {closed,status,progress,receipts} = resolve(event)
+    summary.total++
+    if (closed) { summary[progress.answered && progress.done ? 'closedMixed' : progress.answered ? 'closedByReply' : 'closedByDone']++; return }
+    summary.pending++; summary.byStatus[status] = (summary.byStatus[status] || 0) + 1
+    requests.push({ ...row, ...(broadcast(event) ? { due: time(event.need_by), overdue: Date.parse(event.need_by) <= now } : {}), status, progress, receipts })
   }
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
@@ -151,7 +181,7 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
       return { sessionId, name: currentName(sessionId, modeNames.get(sessionId)), ...(thread ? { successorId: thread.request.from.sid } : {}) }
     }),
   }
-  return { actions: page(actions), decisions: page(decisions), requests: page(requests), actors: page(roster), roles, directory, corrupt, at: new Date(now).toISOString() }
+  return { actions: page(actions), decisions: page(decisions), requests: { ...page(requests), summary }, actors: page(roster), roles, directory, corrupt, at: new Date(now).toISOString() }
 }
 
 export function registerBoardPanel(ctx, readLog, fold, readSessions, readNames) {

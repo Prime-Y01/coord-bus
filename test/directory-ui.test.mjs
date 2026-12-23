@@ -70,6 +70,6 @@ test('advisor and transfer confirmation use the exact destination, never another
   const state = { sessionId, name: 'Current title', advisor: false, roles: [] }
   const advisorText = text(render(advisor.type, advisor.props, [state, '', false, false]))
   assert.match(advisorText, /modeFor · Current title/); assert.match(advisorText, /localLeaseHint/)
-  assert.match(text(render(transfer.type, transfer.props, [true, false, '', null, state])), /destination · Current title/)
-  assert.doesNotMatch(text(render(transfer.type, transfer.props, [true, false, '', null, { ...state, sessionId: 'other' }])), /Current title/)
+  assert.match(text(render(transfer.type, transfer.props, [false, '', null, state])), /destination · Current title/)
+  assert.doesNotMatch(text(render(transfer.type, transfer.props, [false, '', null, { ...state, sessionId: 'other' }])), /Current title/)
 })

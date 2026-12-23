@@ -87,8 +87,9 @@ test('advisor mode survives retention and reload, suppresses routing and writes 
   assert.match(b.prompt('worker'), /顾问模式/)
   assert.match(b.prompt('other'), /协调板·公约/)
   assert.equal(await b.digest('worker'), '')
-  await assert.rejects(b.run('other', 'post', { to: 'Reviewer', text: 'private' }), /顾问/)
-  await assert.rejects(b.run('other', 'post', { to: 'worker', text: 'private' }), /顾问/)
+  const chat = await b.run('other', 'post', { to: 'Reviewer', text: 'private' })
+  assert.match(chat, /咨询请求/)
+  assert.equal(chat, await b.run('other', 'post', { to: 'worker', text: 'private' }))
   for (const [tool, args] of [['claim', { role: 'review' }], ['post', { to: '*', text: 'x' }], ['ack', { id, status: 'done' }]]) {
     await assert.rejects(b.run('worker', tool, args), /顾问/)
   }
