@@ -18,10 +18,25 @@ git push -u origin main
 
 也可以在空仓库页面选择 **uploading an existing file**，上传解压后的源码文件及目录，然后提交到 `main`。
 
+## 更新 DSH 插件索引
+
+在发布仓库根目录更新 `package.json` 的版本，运行 `node --test test/*.test.mjs`，将源码提交并创建同版本标签。索引中的 Git 提交必须与对应标签一致。以 v0.12.1 为例：
+
+```powershell
+git tag v0.12.1
+npm pack --ignore-scripts
+node scripts/generate-market-index.mjs v0.12.1 v0.12.0 v0.9.3
+git add index.json
+git commit -m "Update plugin index for v0.12.1"
+git push --atomic origin main v0.12.1
+```
+
+下次发布时将新标签放在生成命令的最前面，并保留已有版本。DSH 从默认分支读取 `index.json`，用户在「发现」中刷新即可看到新版。
+
 ## 发布安装包
 
 1. 在仓库打开 **Releases → Draft a new release**。
-2. 在 **Choose a tag** 中创建 `v0.9.3`，目标分支选 `main`。标题可以写「协调板 v0.9.3」。
-3. 在附件区上传另行提供的 `local-coord-bus-0.9.3.tgz`，然后点 **Publish release**。安装者可以从该页面下载 `.tgz`。
+2. 在 **Choose a tag** 中选择刚推送的版本标签。标题可以写「协调板 v0.12.1」。
+3. 上传在该标签上用 `npm pack` 生成的 `.tgz`，点击 **Publish release**。从公开链接下载并核对 SHA-256。
 
 [GitHub 导入源码说明](https://docs.github.com/zh/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github) · [GitHub Release 说明](https://docs.github.com/zh/repositories/releasing-projects-on-github/managing-releases-in-a-repository)

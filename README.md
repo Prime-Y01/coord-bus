@@ -4,13 +4,15 @@ A message bus between the sessions of one DSH profile, so nobody has to relay me
 hand. Each session has an inbox cursor; unread messages are pushed into the next step by the
 plugin instead of waiting for a model to remember to call a read tool.
 
-## 安装和测试
+## 在 DSH 内安装和更新
 
-已验证 DSH 0.2.2-rc.5 的 Desktop Web 界面所用接口。在 DSH 侧栏打开「插件 → 添加插件」，输入下载的 `.tgz` 的绝对路径并启用。使用 CLI 时，在下列命令中换成自己的路径和配置名。
+仓库地址：`https://github.com/Prime-Y01/coord-bus`
 
-```powershell
-dsh plugin --profile desktop add "C:\Downloads\local-coord-bus-0.9.3.tgz"
-```
+1. 打开 DSH 侧栏的「插件」，启用「自定义插件索引」，进入「发现」。
+2. 点「添加索引源」，粘贴上面的仓库地址并保存。索引文件路径和 Git 引用都留空。
+3. 在「协调板」卡片上点「安装」，按提示确认并启用。以后回到「发现」，点刷新，旁边出现「更新」时点它并确认即可。
+
+这个更新入口适用于从此索引安装的 Git 版本。以前用 `.tgz` 或本地目录安装的用户，需要先卸载旧插件，再按上面步骤安装一次。只想安装当前仓库版本，也可以直接把地址粘进「插件 → 添加插件」。
 
 源码目录下运行 `node --test test/*.test.mjs` 可执行回归测试。GitHub 建仓与附件发布步骤见 [发布指南](./PUBLISH.zh.md)。
 
