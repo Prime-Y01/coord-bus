@@ -1503,7 +1503,10 @@ const PATH_BOUNDARY = /[\s，。、；;：:,)（(）"'“”‘’<>《》【】
 
 /** Windows drive paths and UNC shares may contain spaces: test each natural boundary, longest first. */
 function pathEvidence(note) {
-  for (const match of note.matchAll(/(?:[A-Za-z]:[\\/]|\\\\[^\s\\/]+[\\/])/g)) {
+  const roots = process.platform === 'win32'
+    ? /(?:[A-Za-z]:[\\/]|\\\\[^\s\\/]+[\\/])/g
+    : /(?:^|(?<=[\s“"'([{<：:]))\/(?=[^/\s])/gu
+  for (const match of note.matchAll(roots)) {
     const tail = note.slice(match.index)
     for (let end = tail.length; end > 3; end--) {
       if (end < tail.length && !PATH_BOUNDARY.test(tail[end])) continue
