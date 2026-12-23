@@ -145,7 +145,11 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
   // recency. A retired advisor does not need a role or a saved card to appear.
   const directory = {
     leases: roles.filter(row => row.kind === 'live').map(row => ({ sessionId: row.holderId, name: row.holderName, role: row.role, leaseUntil: row.leaseUntil })),
-    advisors: [...(state.advisors || [])].map(sessionId => ({ sessionId, name: currentName(sessionId, modeNames.get(sessionId)) })),
+    advisors: [...(state.advisors || [])].map(sessionId => {
+      const retirement = state.modeChanges?.get(sessionId)?.at(-1)?.at
+      const thread = state.consultsBySession?.get(sessionId)?.find(({ request }) => request.succession === true && request.to === sessionId && state.positions?.get(request.id) >= retirement)
+      return { sessionId, name: currentName(sessionId, modeNames.get(sessionId)), ...(thread ? { successorId: thread.request.from.sid } : {}) }
+    }),
   }
   return { actions: page(actions), decisions: page(decisions), requests: page(requests), actors: page(roster), roles, directory, corrupt, at: new Date(now).toISOString() }
 }
