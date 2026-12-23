@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Coordination bus",
+    "zh": "协调板"
+  },
+  "plugins": [
+    {
+      "name": "@local/coord-bus",
+      "title": {
+        "en": "Coordination bus",
+        "zh": "协调板"
+      },
+      "description": {
+        "en": "Messages, receipts and role handoffs between DSH sessions.",
+        "zh": "让 DSH 会话互发消息、回执和交接角色。"
+      },
+      "author": "Prime-Y01",
+      "homepage": "https://github.com/Prime-Y01/coord-bus",
+      "repository": {
+        "url": "https://github.com/Prime-Y01/coord-bus"
+      },
+      "versions": [
+        {
+          "version": "0.12.1",
+          "publishTimestamp": 1798023709,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Prime-Y01/coord-bus",
+            "commit": "c0f15c386337889ca21f30e74ee5ba6222b98d16"
+          }
+        },
+        {
+          "version": "0.12.0",
+          "publishTimestamp": 1798023475,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Prime-Y01/coord-bus",
+            "commit": "0251b9c53e590f30e9edf30411c130f104c1683f"
+          }
+        },
+        {
+          "version": "0.9.3",
+          "publishTimestamp": 1796736177,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Prime-Y01/coord-bus",
+            "commit": "7917bbf501917cd6ee6f5b1dee4f297a82f90de1"
+          }
+        }
+      ]
+    }
+  ]
+}
