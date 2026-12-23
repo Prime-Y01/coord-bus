@@ -83,7 +83,7 @@ test('advisor mode survives retention and reload, suppresses routing and writes 
   t.mock.timers.tick(200 * 86400000)
   await b.run('other', 'post', { to: '*', text: 'away notice' })
   await b.reload()
-  assert.deepEqual(await b.status(), { sessionId: 'worker', advisor: true, roles: [] })
+  assert.deepEqual(await b.status(), { sessionId: 'worker', name: 'Reviewer', advisor: true, roles: [] })
   assert.match(b.prompt('worker'), /顾问模式/)
   assert.match(b.prompt('other'), /协调板·公约/)
   assert.equal(await b.digest('worker'), '')
@@ -96,7 +96,7 @@ test('advisor mode survives retention and reload, suppresses routing and writes 
   assert.doesNotMatch(await b.run('worker', 'read', { since: 0 }), /away notice/)
   b.agents.get('worker').status = 'running'
   assert.equal((await b.mode('resume')).status, 200)
-  assert.deepEqual(await b.status(), { sessionId: 'worker', advisor: false, roles: [] })
+  assert.deepEqual(await b.status(), { sessionId: 'worker', name: 'Reviewer', advisor: false, roles: [] })
   assert.doesNotMatch(await b.run('worker', 'read', { since: 0 }), /away notice/)
   await b.run('other', 'post', { to: 'Reviewer', text: 'back again' })
   assert.match(await b.digest('worker'), /back again/)

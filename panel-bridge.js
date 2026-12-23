@@ -50,6 +50,7 @@ export function transferCandidates(events, state, now = Date.now()) {
 
 export function projectBoard(events, state, sessions, names, corrupt = 0) {
   const actions = [], decisions = [], requests = []
+  const modeNames = new Map()
   const acknowledgements = new Map()
   for (const ack of state.acks.values()) {
     if (!statuses.has(ack.status)) continue
@@ -58,6 +59,7 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
     acknowledgements.set(ack.ref, entries)
   }
   const now = Date.now()
+  const currentName = (sid, fallback) => text(sessions[sid]?.title || names[sid] || fallback || sid, 100)
   function addRequest(event, row) {
     if (event.msg_kind !== 'ask' || state.superseded.has(event.id)) return
     const receipts = acknowledgements.get(event.id) || []
@@ -70,9 +72,16 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
     if (directed && target.startsWith('@')) {
       response = latest.find(receipt => receipt.sid !== event.from?.sid && delivered?.has(receipt.sid))
     } else if (directed) {
-      const candidates = new Set(Object.keys(sessions).filter(sid => sid === target || (names[sid] || sessions[sid]?.title) === target))
-      for (const sid of Object.keys(names)) if (names[sid] === target) candidates.add(sid)
-      for (const receipt of latest) if (receipt.sid === target || receipt.actor === target) candidates.add(receipt.sid)
+      // Once delivered, a later rename must not change which recipient's ack counts.
+      const candidates = new Set(delivered || [])
+      if (!candidates.size) {
+        const known = new Set([...Object.keys(sessions), ...Object.keys(names)])
+        if (known.has(target) || latest.some(receipt => receipt.sid === target)) candidates.add(target)
+        else {
+          for (const sid of known) if (currentName(sid) === target) candidates.add(sid)
+          if (!candidates.size) for (const receipt of latest) if (!known.has(receipt.sid) && receipt.actor === target) candidates.add(receipt.sid)
+        }
+      }
       candidates.delete(event.from?.sid)
       candidates.delete(undefined)
       if (candidates.size === 1) response = latest.find(receipt => candidates.has(receipt.sid))
@@ -84,6 +93,7 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
   }
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
+    if (event.kind === 'advisor-mode' && event.from?.sid && event.from.name && !modeNames.has(event.from.sid)) modeNames.set(event.from.sid, event.from.name)
     const base = { id: text(event.id, 64), actor: text(event.from?.name, 100), at: time(event.ts) }
     if (event.kind === 'claim') {
       actions.push({ ...base, kind: Date.parse(event.lease_until) <= Date.parse(event.ts) ? 'release' : 'claim', role: text(event.role, 24) })
@@ -109,7 +119,7 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
   }
   const actors = new Map()
   function actor(sid, fallback) {
-    if (!actors.has(sid)) actors.set(sid, { id: text(sid, 100), actor: text(names[sid] || sessions[sid]?.title || fallback || sid, 100), roles: [], task: '', at: time(sessions[sid]?.seen) })
+    if (!actors.has(sid)) actors.set(sid, { id: text(sid, 100), actor: currentName(sid, fallback), roles: [], task: '', at: time(sessions[sid]?.seen) })
     return actors.get(sid)
   }
   for (const [sid, record] of Object.entries(sessions)) {
@@ -128,10 +138,16 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
   const roles = transferCandidates(events, state, now).map(({ claim, kind, card }) => {
     const holderId = text(claim.from.sid, 100)
     return { role: text(claim.role, 24), claimId: claim.id, holderId, kind,
-      holderName: text(names[holderId] || sessions[holderId]?.title || claim.from.name || holderId, 100),
+      holderName: currentName(holderId, claim.from.name),
       leaseUntil: time(claim.lease_until), cardAvailable: Boolean(card) }
   })
-  return { actions: page(actions), decisions: page(decisions), requests: page(requests), actors: page(roster), roles, corrupt, at: new Date(now).toISOString() }
+  // Unlike the activity preview, this directory is complete and independent of
+  // recency. A retired advisor does not need a role or a saved card to appear.
+  const directory = {
+    leases: roles.filter(row => row.kind === 'live').map(row => ({ sessionId: row.holderId, name: row.holderName, role: row.role, leaseUntil: row.leaseUntil })),
+    advisors: [...(state.advisors || [])].map(sessionId => ({ sessionId, name: currentName(sessionId, modeNames.get(sessionId)) })),
+  }
+  return { actions: page(actions), decisions: page(decisions), requests: page(requests), actors: page(roster), roles, directory, corrupt, at: new Date(now).toISOString() }
 }
 
 export function registerBoardPanel(ctx, readLog, fold, readSessions, readNames) {
@@ -139,7 +155,7 @@ export function registerBoardPanel(ctx, readLog, fold, readSessions, readNames) 
     scoped.connection.fetch.register({
       path: '/api/coord-bus/board', methods: ['GET'], requestBody: 'buffered',
       async fetch() {
-        const { events, corrupt } = readLog()
+        const { events, corrupt } = await readLog()
         return Response.json(projectBoard(events, fold(events), readSessions(), readNames(), corrupt), { headers: { 'Cache-Control': 'no-store' } })
       },
     })

@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
     const id = 'coord-bus'
     const dictionaries = {
       en: {
+        leases: 'Active role leases · all sessions', advisors: 'Advisors · all sessions', localLeaseHint: 'Other sessions may still hold roles. See the coordination board for all leases and advisors.',
         advisorMode: 'Advisor mode', modeFor: 'Current chat', enterAdvisor: 'Release roles and enter advisor mode', resumeCoord: 'Resume coordination', advisorEffects: 'An advisor can chat, read the board and answer private consultations and handoff questions. Regular work updates pause. Resume coordination to dispatch work, acknowledge messages or claim roles.', releaseScope: 'Roles to release', releasedScope: 'Roles released', noLeases: 'This chat holds no active role leases.', savedCard: 'Saved handoff card', unsavedCard: 'No saved handoff card', cardScope: 'The next holder can ask this chat for a handoff summary and receive its saved card.', resumeScope: 'Resuming restores board updates and coordination actions. Released roles must be claimed again.', modeBusy: 'This chat is working. Wait for the current turn to finish, then retry.', modeLoading: 'Checking session mode…', modeFailed: 'Could not verify this chat’s coordination mode. Refresh before trying again.', modeSaving: 'Updating mode…', advisorEntered: 'Advisor mode is on', coordResumed: 'Coordination resumed', modeStale: 'The active roles changed. Refresh to review them before confirming.', advisorTransfer: 'Choose Resume coordination beside the message box before taking over a role.',
         sessionNotSaved: 'The receiving session could not be saved. The role has not moved. Reopen the picker and retry.',
         panel: 'Coordination board', refresh: 'Refresh', loading: 'Loading…', failed: 'Could not load the board.', forbidden: 'Owner access required.', retry: 'Retry', updated: 'Updated', corrupt: 'Unreadable log entries skipped',
@@ -17,6 +18,7 @@ window.__ModuleLoader__.load({
         advisorUnavailable: 'The previous holder is currently unavailable.', 'awaiting-reply': 'Asked the previous holder. Waiting for their reply.', deferred: 'Continuation is saved for a later turn.', requested: 'The receiving chat was asked to continue.', busy: 'This chat is busy. Continue when ready.', unavailable: 'Continuation unavailable.', 'no-card': 'The previous holder is unavailable and there is no saved handoff card.', 'followup-failed': 'Could not start continuation.', 'not-requested': 'Continuation was not requested.', pending: 'Remaining work', redlines: 'Restrictions', backups: 'Backups', live: 'Live state',
       },
       zh: {
+        leases: '有效角色租约 · 全部会话', advisors: '顾问名录 · 全部会话', localLeaseHint: '其他会话仍可能持有角色。全部有效租约与顾问名单可在侧栏「协调板」查看。',
         advisorMode: '顾问模式', modeFor: '当前会话', enterAdvisor: '释放角色并进入顾问模式', resumeCoord: '恢复协作', advisorEffects: '顾问可以聊天、查阅协调板，并答复定向请教或交接问题。常规工作消息暂停投递；恢复协作后可派工、回执和认领角色。', releaseScope: '将释放的角色', releasedScope: '已释放的角色', noLeases: '本会话没有有效的角色租约。', savedCard: '有已保存的交接卡', unsavedCard: '无已保存的交接卡', cardScope: '接手者可以向本会话询问交接摘要，并领取本会话保存的角色交接卡。', resumeScope: '恢复后可再次接收自动投递、发消息、回执和认领角色。已释放的角色需要重新认领。', modeBusy: '本会话正在工作，请等当前轮次结束后重试。', modeLoading: '正在读取会话模式…', modeFailed: '无法确认本会话的协作模式，请刷新后重试。', modeSaving: '正在切换模式…', advisorEntered: '已进入顾问模式', coordResumed: '已恢复协作', modeStale: '有效角色已变化，请刷新后核对并确认。', advisorTransfer: '请先点击输入框旁的「恢复协作」，再接手角色。',
         sessionNotSaved: '接收会话未能保存，角色仍由原会话持有。请重新打开列表再试。',
         panel: '协调板', refresh: '刷新', loading: '正在读取…', failed: '读取协调板失败。', forbidden: '仅配置所有者可用。', retry: '重试', updated: '更新于', corrupt: '已跳过无法读取的日志条目',
@@ -112,6 +114,16 @@ window.__ModuleLoader__.load({
       const { snapshot, error, loading, refresh } = useBoard()
       const [filter, setFilter] = React.useState('')
       const query = filter.trim().toLocaleLowerCase()
+      function directory(key) {
+        const rows = snapshot.directory?.[key]
+        if (!Array.isArray(rows)) return null
+        const matches = rows.filter(row => [row.name, row.sessionId, row.role].join(' ').toLocaleLowerCase().includes(query))
+        return h('section', { key }, h('header', null, h('h2', null, t(key)), h('small', null, `${matches.length} ${t('shown')} ${rows.length}`)),
+          matches.length === 0 && h('p', { className: 'coord-meta' }, t(rows.length ? 'noMatch' : 'empty')),
+          h('ul', null, matches.map(row => h('li', { key: JSON.stringify([row.sessionId, row.role]) },
+            h('div', { className: 'coord-row' }, h('strong', null, row.name), row.role && h('span', { className: 'coord-badge' }, row.role)),
+            h('small', { className: 'coord-text coord-metadata' }, [row.sessionId, row.leaseUntil && `${t('until')} ${date(row.leaseUntil)}`].filter(Boolean).join(' · '))))))
+      }
       function section(key) {
         const { rows, total } = snapshot[key]
         const matching = rows.filter(row => [row.actor, row.kind, row.kind && t(row.kind), row.status && t(row.status), row.overdue && t('overdue'), row.target, row.topic, row.role, ...(row.roles || []), row.text, row.task, row.id, row.ref].join(' ').toLocaleLowerCase().includes(query))
@@ -139,6 +151,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'coord-tools' }, h('input', { type: 'search', value: filter, placeholder: t('filter'), 'aria-label': t('filter'), onChange: e => setFilter(e.target.value) }),
             h('small', { role: 'status' }, loading ? t('loading') : error ? t(error) : snapshot && `${t('updated')} ${date(snapshot.at)}`))),
         snapshot && h(React.Fragment, null, snapshot.corrupt > 0 && h('p', null, `${t('corrupt')} (${snapshot.corrupt})`),
+          h('div', { className: 'coord-grid' }, directory('leases'), directory('advisors')),
           h('div', { className: 'coord-grid' },
             h('div', null, section('requests'), section('actions')),
             h('div', null, section('decisions'), section('actors'))))))
@@ -151,6 +164,21 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [failure, setFailure] = React.useState('')
       const [result, setResult] = React.useState(null)
+      const [destination, setDestination] = React.useState(null)
+      // Re-read the exact recipient when the user opens confirmation: a rename
+      // does not change the session id or remount the composer.
+      React.useEffect(() => {
+        const controller = new AbortController()
+        async function load() {
+          const response = await request(`advisor?sessionId=${encodeURIComponent(sessionId)}`, { signal: controller.signal })
+          if (response.ok) {
+            const data = await readAdvisorState(response, sessionId)
+            if (!controller.signal.aborted) setDestination(data)
+          }
+        }
+        void load().catch(() => {})
+        return () => controller.abort()
+      }, [sessionId])
       React.useEffect(() => {
         const el = dialog.current
         el.showModal()
@@ -185,7 +213,7 @@ window.__ModuleLoader__.load({
       const title = React.useId()
       return h('dialog', { ref: dialog, className: 'coord-dialog', 'aria-labelledby': title, onCancel: event => { event.preventDefault(); if (!inflight.current) close() } },
         h('h2', { id: title }, `${t(result ? 'success' : 'takeover')} · ${selected.role}`),
-        h('p', { className: 'coord-meta' }, `${t('destination')} · ${result?.destinationTitle || recipient || sessionId}`),
+        h('p', { className: 'coord-meta', title: sessionId }, `${t('destination')} · ${result?.destinationTitle || (destination?.sessionId === sessionId && destination.name) || recipient || sessionId}`),
         result ? h(React.Fragment, null,
           h('p', { role: 'status' }, result.consultation === 'unavailable' && result.continuation !== 'no-card' && `${t('advisorUnavailable')} `,
             t(({ failed: 'followup-failed', pending: 'deferred' })[result.continuation] || result.continuation || 'unavailable')),
@@ -277,13 +305,14 @@ window.__ModuleLoader__.load({
       const heading = changed ? (state.advisor ? 'advisorEntered' : 'coordResumed') : state?.advisor ? 'resumeCoord' : 'advisorMode'
       return h('dialog', { ref: dialog, className: 'coord-dialog', 'aria-labelledby': title, onCancel: event => { event.preventDefault(); if (!inflight.current) close() } },
         h('h2', { id: title, 'aria-live': 'polite' }, t(heading)),
-        h('p', { className: 'coord-meta' }, `${t('modeFor')} · ${sessionId}`),
+        h('p', { className: 'coord-meta', title: sessionId }, `${t('modeFor')} · ${(state?.sessionId === sessionId && state.name) || sessionId}`),
         h('div', { role: 'status' }, error ? t(error) : saving ? t('modeSaving') : !state ? t('modeLoading') : ''),
         state && !needsRefresh && h(React.Fragment, null,
           h('p', null, t(showRoles ? 'advisorEffects' : 'resumeScope')),
           showRoles && h(React.Fragment, null,
             h('strong', null, t(changed ? 'releasedScope' : 'releaseScope')),
             state.roles.length ? h('ul', null, state.roles.map(row => h('li', { key: row.claimId }, `${row.role} · ${t(row.cardAvailable ? 'savedCard' : 'unsavedCard')}`))) : h('p', null, t('noLeases')),
+            !state.roles.length && h('small', { className: 'coord-meta' }, t('localLeaseHint')),
             state.roles.length > 0 && h('p', { className: 'coord-meta' }, t('cardScope')))),
         h('footer', null,
           h('button', { type: 'button', autoFocus: true, disabled: saving, onClick: close }, t('close')),
@@ -330,8 +359,8 @@ window.__ModuleLoader__.load({
       const liveRoles = candidates.filter(row => row.kind === 'live' && Date.parse(row.leaseUntil) > Date.now())
       function choice(row) {
         const label = row.kind === 'advisor' ? t('advisorSource') : row.kind === 'released' ? t('releasedSource') : t('liveConfirm')
-        return h('button', { key: row.claimId, type: 'button', title: `${row.holderName} · ${row.role} · ${label}`,
-          onClick: () => choose(row, snapshot?.actors?.rows?.find(actor => actor.id === sessionId)?.actor) },
+        return h('button', { key: row.claimId, type: 'button', title: `${row.holderName} · ${row.holderId} · ${row.role} · ${label}`,
+          onClick: () => choose(row) },
           h('strong', { className: 'coord-picker-label' }, row.holderName), h('span', { className: 'coord-picker-label coord-picker-note' }, row.role))
       }
       function navigate(event) {
@@ -399,11 +428,11 @@ window.__ModuleLoader__.load({
             h('path', { d: 'M2.5 2.5h11v8H7l-3.5 3v-3h-1z' }), h('path', { d: 'M5 5.5h6M5 8h4' })),
           h('span', { className: 'coord-trigger-label' }, t(modeLabel))),
         modeFor === sessionId && h(AdvisorDialog, { key: sessionId, sessionId, t, onMode: setKnownMode, close: () => { setModeFor(null); modeAnchor.current?.focus() } }),
-        open && h(RolePicker, { sessionId, t, anchor, pickerId, closed: () => setOpenFor(null), choose: (role, recipient) => {
+        open && h(RolePicker, { sessionId, t, anchor, pickerId, closed: () => setOpenFor(null), choose: role => {
           setOpenFor(null)
-          setSelection({ sessionId, role, recipient })
+          setSelection({ sessionId, role })
         } }),
-        selection?.sessionId === sessionId && h(TransferDialog, { sessionId, t, language, selected: selection.role, recipient: selection.recipient,
+        selection?.sessionId === sessionId && h(TransferDialog, { sessionId, t, language, selected: selection.role, recipient: knownMode?.sessionId === sessionId ? knownMode.name : null,
           close: () => { setSelection(null); anchor.current?.focus() } }))
     }
 

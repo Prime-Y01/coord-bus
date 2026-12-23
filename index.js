@@ -85,7 +85,7 @@ const ROSTER_STALE_HOURS = 24
 /** Months of shards kept live; older months archive automatically on the next post. */
 const KEEP_MONTHS = 3
 /** A session title is re-read at most this often. */
-const TITLE_TTL_MS = 60_000
+const DIRECTORY_TTL_MS = 30_000
 /** How often a live session's "last seen" reading is rewritten. */
 const SEEN_REFRESH_MS = 600_000
 /** An open ask or decision older than this is marked stale wherever it is shown. */
@@ -214,8 +214,44 @@ function ensureDirs() {
 // session titles: the name the user gave the session in DSH
 // ---------------------------------------------------------------------------
 
-/** @type {Map<string, { at: number, title: string }>} */
-const titleCache = new Map()
+// Only DSH identifies real sessions. Never infer main/child from a title or ID shape.
+const childOrigin = header => header?.origin === 'subagent' || header?.origin === 'side' || Number(header?.delegationDepth) > 0
+const children = new Set()
+let durableIds, directoryRead, directoryAt = 0
+let coldTitles = new Map()
+const isMainId = sid => !children.has(sid) && (!durableIds || durableIds.has(sid) || Boolean(handoffHost.agents?.get?.(sid)))
+const mainEntries = data => Object.fromEntries(Object.entries(data).filter(([sid, record]) => isMainId(sid) && !childOrigin(record)))
+function mainSessions() {
+  const rows = mainEntries(readJson(SESSIONS_FILE, {}))
+  for (const [sid, title] of coldTitles) if (isMainId(sid)) rows[sid] = { ...rows[sid], title }
+  return rows
+}
+
+// The durable header inventory includes cold sessions and requires no replay or wake.
+// Use DSH's cached title projection for them, as the DSH sidebar does. On failure
+// keep the last good snapshot; never mutate durable board events to repair the view.
+async function refreshDirectory(force = false) {
+  if (directoryRead) return directoryRead
+  if (!force && Date.now() - directoryAt < DIRECTORY_TTL_MS) return
+  directoryRead = (async () => {
+    const storage = handoffHost.sessionPersistence
+    if (typeof storage?.list === 'function') {
+      const rows = await storage.list(), ids = new Set(), titles = new Map()
+      for (const { header } of rows) {
+        if (!header?.id) continue
+        if (childOrigin(header)) { children.add(header.id); continue }
+        ids.add(header.id)
+        const live = handoffHost.sessions?.get?.(header.id) ?? handoffHost.agents?.get?.(header.id)?.session
+        const value = live ? titleOf(live) : handoffHost.sessionProjections?.getProjectionsFromCache?.(header, ['title'], { acceptLowerFormatVersion: true })?.values?.title
+        if (typeof value === 'string' && value.trim()) titles.set(header.id, value.trim())
+      }
+      durableIds = ids; coldTitles = titles
+    }
+    discoverLiveSessions()
+    directoryAt = Date.now()
+  })()
+  try { await directoryRead } catch { /* keep the previous valid inventory */ } finally { directoryRead = undefined }
+}
 
 /**
  * Latest title of one live session, read from its own log.
@@ -224,10 +260,10 @@ const titleCache = new Map()
  */
 function titleOf(session) {
   if (!session?.id) return ''
-  const sid = String(session.id)
-  const now = Date.now()
-  const cached = titleCache.get(sid)
-  if (cached && now - cached.at < TITLE_TTL_MS) return cached.title
+  try {
+    const current = handoffHost.sessionTitle?.get?.(session)?.title
+    if (typeof current === 'string' && current.trim()) return current.trim()
+  } catch { /* older hosts or unavailable projection: fall back to the title event */ }
   let title = ''
   try {
     const events = typeof session.snapshotEvents === 'function' ? session.snapshotEvents() : undefined
@@ -256,7 +292,6 @@ function titleOf(session) {
   } catch {
     title = ''
   }
-  titleCache.set(sid, { at: now, title })
   return title
 }
 
@@ -268,14 +303,14 @@ function readNames() {
 /** Resolved display name for one session: override, then live title, then stored title, then id prefix. */
 function nameFor(sid, session) {
   if (!sid) return '未知'
-  const override = readNames()[sid]
-  if (typeof override === 'string' && override !== '') return override
   if (session) {
     const title = titleOf(session)
     if (title !== '') return title
   }
-  const stored = readJson(SESSIONS_FILE, {})[sid]
+  const stored = mainSessions()[sid]
   if (stored && typeof stored.title === 'string' && stored.title !== '') return stored.title
+  const override = readNames()[sid]
+  if (typeof override === 'string' && override !== '') return override
   return String(sid).slice(0, 12)
 }
 
@@ -292,13 +327,15 @@ function identityOf(agent) {
  * `seen` is refreshed on a coarse interval: without it a session that keeps running all day
  * would be written once and then judged stale, dropping out of every roster and the board.
  */
-function rememberSession(agent) {
+function rememberSession(agent, acceptedTitle) {
   const session = agent?.session
   if (!session?.id) return
   const sid = String(session.id)
+  if (childOrigin(session.header)) { children.add(sid); return }
   const known = readJson(SESSIONS_FILE, {})
   const ws = session.header?.cwd ?? ''
-  const title = titleOf(session)
+  const title = acceptedTitle || titleOf(session)
+  if (title) coldTitles.set(sid, title)
   const previous = known[sid]
   const unchanged = previous !== undefined && previous.ws === ws && previous.title === title
   const seenAt = Date.parse(previous?.seen ?? '')
@@ -522,9 +559,14 @@ function receipt(what, id, verification) {
  * names its own truth, so nobody has to remember an id to keep the board honest.
  */
 const foldCache = new WeakMap()
+function directoryState(state) {
+  const roles = new Map([...state.roles].filter(([, claim]) => isMainId(claim.from?.sid)))
+  const advisors = new Set([...state.advisors].filter(isMainId))
+  return { ...state, roles, advisors }
+}
 function fold(events) {
   const cached = foldCache.get(events)
-  if (cached) return cached
+  if (cached) return directoryState(cached)
   const posts = new Map()
   const acks = new Map()
   const delivered = new Map()
@@ -606,7 +648,7 @@ function fold(events) {
   }
   const state = { posts, acks, delivered, roles, transfers, consults, consultsBySession, superseded, byKey, advisors, modeChanges, positions }
   foldCache.set(events, state)
-  return state
+  return directoryState(state)
 }
 
 const ADVISOR_NOTICE = '本会话处于顾问模式。请回答问题、解释历史、提供建议，暂停执行工作、分派任务和认领角色，直到用户在界面恢复协作。收到已确认的交接或咨询问题时，按问题中的会话 ID 和 ref 用 coord_post 提交一次私下答复。'
@@ -641,6 +683,7 @@ function handoffFor(state, role) {
   let newest
   for (const post of state.posts.values()) {
     if (msgKind(post) !== 'handoff') continue
+    if (!isMainId(post.from?.sid)) continue
     if (post.role !== role) continue
     if (supersededBy(state, post.id) !== undefined) continue
     newest = post
@@ -935,7 +978,7 @@ function writeCursor(sid, cursor) {
  * so a session that upgraded the plugin sees the new roster once.
  */
 function rosterKeyOf(sessions) {
-  return `${ROSTER_MAX}/${ROSTER_STALE_HOURS}/${Object.keys(sessions).sort().join(',')}`
+  return `${ROSTER_MAX}/${ROSTER_STALE_HOURS}/${contentHash(JSON.stringify(Object.keys(sessions).sort().map(sid => [sid, sessions[sid]?.title])))}`
 }
 
 /**
@@ -960,7 +1003,7 @@ function pendingDigest(agent) {
   me.roles = liveRoles(state, me.sid)
   me.topics = subscribedTopics(state, me.sid)
   const cursor = readCursor(me.sid)
-  const sessions = readJson(SESSIONS_FILE, {})
+  const sessions = mainSessions()
 
   const rosterKey = `${rosterKeyOf(sessions)}:${[...state.advisors].sort().join(',')}`
   if (rosterKey !== '' && rosterKey !== cursor.rosterKey && sessions[me.sid]) {
@@ -1036,7 +1079,7 @@ function writeBoard() {
   try {
     const { events } = readLog()
     const state = fold(events)
-    const sessions = readJson(SESSIONS_FILE, {})
+    const sessions = mainSessions()
     const now = Date.now()
     const bytes = shards().reduce((sum, entry) => {
       try {
@@ -1285,7 +1328,7 @@ function knownTargets(state) {
     if (!idsByName.has(name)) idsByName.set(name, new Set())
     idsByName.get(name).add(sid)
   }
-  const sessions = readJson(SESSIONS_FILE, {})
+  const sessions = mainSessions()
   for (const sid of Object.keys(sessions)) {
     sids.add(sid)
     const title = sessions[sid]?.title
@@ -1295,11 +1338,13 @@ function knownTargets(state) {
     if (!state.advisors.has(sid)) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1)
   }
   for (const [sid, display] of Object.entries(readNames())) {
+    if (!isMainId(sid) || sessions[sid]?.title) continue
     sids.add(sid)
     noteName(sid, display)
     if (typeof display === 'string' && display !== '') names.add(display)
   }
   for (const post of state.posts.values()) {
+    if (!isMainId(post.from?.sid) || sessions[post.from?.sid]?.title) continue
     noteName(post.from?.sid, post.from?.name)
     if (post.from?.sid) sids.add(post.from.sid)
     if (post.from?.name) names.add(post.from.name)
@@ -1326,7 +1371,7 @@ function wakeTaskRecipient(event) {
     const [sid] = candidates
     if (sid === event.from.sid || state.advisors.has(sid)) return `此目标不适用自动启动。${pending}`
     const agent = liveAgents.list().find(item => item.session?.id === sid)
-    if (!agent || agent.session.header?.origin === 'subagent' || typeof agent.followup !== 'function') {
+    if (!agent || childOrigin(agent.session.header) || typeof agent.followup !== 'function') {
       return `接收会话当前不可启动。${pending}`
     }
     if (agent.status !== 'idle' && agent.status !== 'running') return `接收会话当前不可启动。${pending}`
@@ -1363,8 +1408,10 @@ function discoverLiveSessions() {
   for (const agent of agents) {
     const session = agent?.session
     const sid = session?.id === undefined ? '' : String(session.id)
-    if (sid === '' || session.header?.origin === 'subagent') continue
+    if (sid === '') continue
+    if (childOrigin(session.header)) { children.add(sid); continue }
     const title = titleOf(session)
+    if (title) coldTitles.set(sid, title)
     const previous = known[sid]
     if (previous !== undefined && previous.ws === (session.header?.cwd ?? '') && previous.title === title) continue
     known[sid] = { ws: session.header?.cwd ?? '', title, seen: isoLocal(new Date()) }
@@ -1527,6 +1574,7 @@ function toolDefinitions(ctx) {
       },
       output: { schema: { type: 'string' }, render: (_args, value) => textBlock(value) },
       async execute(args, exec) {
+        await refreshDirectory()
         const me = identityOf(exec.agent)
         const body = requireText(args?.text, 'text', MAX_TEXT)
         scanSecrets(body)
@@ -1801,6 +1849,8 @@ function toolDefinitions(ctx) {
       },
       output: { schema: { type: 'string' }, render: (_args, value) => textBlock(value) },
       async execute(args, exec) {
+        if (childOrigin(exec.agent?.session?.header)) throw new Error('只有 DSH 主会话能认领或释放角色，子代理不能持租。')
+        await refreshDirectory()
         const me = identityOf(exec.agent)
         const role = requireText(args?.role, 'role', 24)
         if (!/^[\w\u4e00-\u9fa5-]{1,24}$/.test(role)) {
@@ -1816,7 +1866,7 @@ function toolDefinitions(ctx) {
         const display = typeof args?.name === 'string' && args.name.trim() !== ''
           ? requireText(args.name, 'name', 32)
           : ''
-        if (display) me.name = display
+        if (display && !titleOf(exec.agent.session)) me.name = display
         const topics = Array.isArray(args?.topics)
           ? args.topics.filter(topic => typeof topic === 'string' && /^[\w\u4e00-\u9fa5-]{1,24}$/.test(topic))
           : []
@@ -1840,7 +1890,7 @@ function toolDefinitions(ctx) {
           const current = state.roles.get(role)
           const active = current && Date.parse(current.lease_until) > Date.now()
           if (active && current.from?.sid !== me.sid) {
-            const holder = current.from?.name ?? current.from?.sid ?? '未知会话'
+            const holder = mainSessions()[current.from.sid]?.title || current.from?.name || current.from?.sid || '未知会话'
             throw new Error(`角色「${role}」当前由 ${holder} 持有，${remaining(current.lease_until)}`)
           }
           if (release && !active) throw new Error('只有当前租约持有人可以释放角色')
@@ -1904,10 +1954,11 @@ function registerOwnerTakeover(ctx) {
         }
         if (typeof sessionId !== 'string' || !sessionId.trim() || sessionId.length > 256) return reply(400, { error: '需要会话 id。' })
         const agent = scoped.agents.get(sessionId)
-        if (agent?.session?.id !== sessionId || agent.session.header?.origin === 'subagent') {
+        if (agent?.session?.id !== sessionId || childOrigin(agent.session.header)) {
           return reply(404, { error: '请打开要切换协作模式的主会话。' })
         }
         try {
+          await refreshDirectory()
           const result = withLock(() => advisorMode(agent, input))
           if (result.error) return reply(409, result)
           if (input) writeBoard()
@@ -1938,6 +1989,7 @@ function registerOwnerTakeover(ctx) {
         let result
         let destinationTitle
         try {
+          await refreshDirectory()
           result = transferRole(agent, role, expectedClaimId, input.consultAdvisor, true)
           if (result?.error) return reply(409, result)
           try { destinationTitle = await prepareTakeoverSession(handoffHost, agent, role) } catch {
@@ -1968,7 +2020,7 @@ function advisorMode(agent, input) {
   const held = liveRoles(state, sessionId)
   const roles = [...held].map(([role, claim]) => ({ role, claimId: claim.id, cardAvailable: Boolean(handoffFor(state, role)?.handoff) }))
   const advisor = state.advisors.has(sessionId)
-  const current = { sessionId, advisor, roles }
+  const current = { sessionId, name: nameFor(sessionId, agent.session), advisor, roles }
   if (!input) return current
   const retire = input.action === 'retire'
   if (advisor === retire) return current
@@ -1990,7 +2042,7 @@ function advisorMode(agent, input) {
     return release
   }) : []
   if (!appendEventsLocked([...events, mode]).verified) throw new Error('写入回读未通过校验')
-  return { sessionId, advisor: retire, roles }
+  return { ...current, advisor: retire }
 }
 
 function transferResult(claim, card) {
@@ -2011,7 +2063,6 @@ function prepareTakeoverSession(host, agent, role) {
       if (agent.status !== 'idle' || agent.inbox.hasPending) throw new Error('会话暂时无法记录确认')
       if (!host.sessionTitle.get(session)) {
         host.sessionTitle.rename(session, `接手申请 · ${role}`)
-        titleCache.delete(session.id)
       }
       const id = crypto.randomUUID()
       agent.followup({ id, role: 'user', source: { kind: TAKEOVER_MARKER },
@@ -2081,7 +2132,7 @@ async function exactMainAgent(ctx, sid) {
   try {
     if (!sid || ctx.workspaceRegistry?.archivedSessionIds?.includes(sid)) return null
     const agent = ctx.agents.get(sid) ?? (await ctx.sessionController?.resolveAgent(sid))?.agent
-    return agent?.session?.id === sid && agent.session.header?.origin !== 'subagent' ? agent : null
+    return agent?.session?.id === sid && !childOrigin(agent.session.header) ? agent : null
   } catch { return null }
 }
 
@@ -2109,10 +2160,10 @@ function markConsult(thread, stage) {
 function exactAdvisor(ctx, state, target) {
   if (typeof target !== 'string' || !target.trim() || /,|^[*@#]/.test(target.trim())) throw new Error('咨询需要一个确切的顾问会话 ID 或完整标题。')
   target = target.trim()
-  const sessions = readJson(SESSIONS_FILE, {})
-  const names = readNames()
+  const sessions = mainSessions()
+  const names = mainEntries(readNames())
   const ids = new Set([...Object.keys(sessions), ...Object.keys(names), ...state.advisors])
-  const matches = [...ids].filter(id => id === target || sessions[id]?.title === target || names[id] === target)
+  const matches = ids.has(target) ? [target] : [...ids].filter(id => (sessions[id]?.title || names[id]) === target)
   if (matches.length !== 1) throw new Error('顾问目标不存在或有歧义，请填写唯一的会话 ID。')
   const [sid] = matches
   if (!state.advisors.has(sid) || ctx.workspaceRegistry?.archivedSessionIds?.includes(sid)) throw new Error('目标不是可咨询的退休顾问。')
@@ -2303,13 +2354,13 @@ function continueTransfer(agent, { role, cardAvailable }) {
  * @param ctx - plugin context; every registration is disposed with it.
  */
 export function apply(ctx) {
-  registerBoardPanel(ctx, readLog, fold, () => readJson(SESSIONS_FILE, {}), readNames)
+  registerBoardPanel(ctx, async () => { await refreshDirectory(true); return readLog() }, fold, mainSessions, () => mainEntries(readNames()))
   registerOwnerTakeover(ctx)
   ctx.inject(['agents'], scoped => {
     liveAgents.list = () => scoped.agents.list()
     return () => { liveAgents.list = () => [] }
   })
-  for (const service of ['agents', 'sessionController', 'workspaceRegistry', 'sessions', 'sessionTitle', 'sessionPersistence']) {
+  for (const service of ['agents', 'sessionController', 'workspaceRegistry', 'sessions', 'sessionTitle', 'sessionPersistence', 'sessionProjections']) {
     ctx.inject([service], scoped => {
       handoffHost[service] = scoped[service]
       return () => { delete handoffHost[service] }
@@ -2323,7 +2374,7 @@ export function apply(ctx) {
     name: 'coord-bus',
     order: 6000,
     interpolate: false,
-    text: ({ agent } = {}) => fold(readLog().events).advisors.has(agent?.session?.id) ? ADVISOR_NOTICE : [
+    text: ({ agent } = {}) => childOrigin(agent?.session?.header) ? '' : fold(readLog().events).advisors.has(agent?.session?.id) ? ADVISOR_NOTICE : [
       '【协调板·公约】本 profile 的会话共用一块协调板，每个会话都要遵守：',
       `1 收：未读由插件自动投递（最多 ${DIGEST_MAX_LINES} 条、只含近 ${HOT_HOURS} 小时），不要轮询、不要全量读取。`,
       '2 发：coord_post；to=某个会话名就是私聊，只有它看得到，定向提问和决策会请求对方启动或排队。`*` 和 `#主题` 是公开的、不自动唤醒。',
@@ -2343,6 +2394,11 @@ export function apply(ctx) {
     } catch { /* registry upkeep must never fail agent creation */ }
   })
 
+  ctx.on('session/event', (session, event) => {
+    if (event?.type !== 'session/title' || typeof event.data?.title !== 'string') return
+    try { rememberSession({ session }, event.data.title.trim()) } catch { /* title append remains authoritative */ }
+  })
+
   // Prepend so the digest sits before other step contributions and the order is stable.
   ctx.on('agent/pre-step', async ({ agent, signal, messages = [] }, next) => {
     const isConfirmation = message => message.source?.kind === TAKEOVER_MARKER
@@ -2359,7 +2415,8 @@ export function apply(ctx) {
     try {
       if (decision.kind === 'reject' || signal?.aborted) return decision
       // A subagent's context belongs to its caller; coordination digests would be noise there.
-      if (agent?.session?.header?.origin === 'subagent') return decision
+      if (childOrigin(agent?.session?.header)) return decision
+      await refreshDirectory()
       rememberSession(agent)
       const digest = withLock(() => pendingDigest(agent))
       // An active turn may have delivered the consultation before its wake marker
