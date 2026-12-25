@@ -18,8 +18,8 @@ const sessionId='new'; const selection={kind:'session',sessionId:'retired',name:
 test('only available advisor chats appear in the succession picker; no roles are offered here',()=>{
   const {composer,render}=harness(); let selected
   const c=render(composer,{sessionId},[null,null,sessionId,null]); const picker=nodes(c).find(n=>n.type?.name==='RolePicker')
-  const snapshot={directory:{advisors:[{sessionId,name:'Self'},selection,{sessionId:'other',name:'Gone',successorId:'another'}]},roles:[{kind:'released',holderId:'past',holderName:'RoleOnly',claimId:'c',role:'lead'}]}
-  const p=render(picker.type,{...picker.props,choose:r=>selected=r},[snapshot,'',false]); assert.match(txt(p),/Former/); assert.doesNotMatch(txt(p),/Self|Gone|RoleOnly|roleOptions/)
+  const snapshot={directory:{advisors:[{sessionId,name:'Self'},selection,{sessionId:'other',name:'Gone',successorId:'another'},{sessionId:'legacy',name:'AlreadySucceeded',succeeded:true}]},roles:[{kind:'released',holderId:'past',holderName:'RoleOnly',claimId:'c',role:'lead'}]}
+  const p=render(picker.type,{...picker.props,choose:r=>selected=r},[snapshot,'',false]); assert.match(txt(p),/Former/); assert.doesNotMatch(txt(p),/Self|Gone|AlreadySucceeded|RoleOnly|roleOptions/)
   nodes(p).find(n=>n.type==='button'&&txt(n).includes('Former')).props.onClick(); assert.equal(selected.kind,'session'); assert.equal(selected.sessionId,'retired')
 })
 test('session handoff validates both chat identities, posts only the agreed body and distinguishes pending from a delivered request',async()=>{

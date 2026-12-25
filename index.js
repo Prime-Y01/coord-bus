@@ -42,7 +42,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { homedir } from 'node:os'
-import { registerBoardPanel, transferCandidates, buildResponseResolver } from './panel-bridge.js'
+import { registerBoardPanel, transferCandidates, buildResponseResolver, inheritedThroughRoleTransfer } from './panel-bridge.js'
 
 /** Cordis plugin name, also the `source.kind` of injected context. */
 export const name = 'coord-bus'
@@ -2266,11 +2266,12 @@ function successionCurrent(state, request) {
 // restart, or a double click. Do not claim a role or revive an expired lease.
 function recordSuccession(agent, to, checkOnly, expectedEpoch) {
   return withLock(() => {
-    const state = fold(readLog().events), me = identityOf(agent)
+    const { events } = readLog(), state = fold(events), me = identityOf(agent)
     if (state.advisors.has(me.sid)) return { code: 'advisor', error: ADVISOR_NOTICE }
     if (!isMainId(to) || !state.advisors.has(to)) return { code: 'not_advisor', error: '此前任不再是可用的顾问。' }
     const epoch = state.modeChanges.get(to)?.at(-1)?.at
     if (expectedEpoch !== undefined && expectedEpoch !== epoch) return { code: 'stale', error: '顾问状态已改变，请重新确认。' }
+    if (inheritedThroughRoleTransfer(events, state, to)) return { code: 'already_succeeded', error: '此前任本次退任的工作已经交给其他会话，无需再次接手。' }
     for (const thread of state.consultsBySession.get(to) ?? []) {
       if (!thread.request.succession || thread.request.to !== to || !successionCurrent(state, thread.request)) continue
       if (thread.request.from.sid !== me.sid) return { code: 'already_succeeded', error: '已有其他会话接手了这位顾问本次退任的工作。' }

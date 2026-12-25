@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
-import { projectBoard } from '../panel-bridge.js'
+import { projectBoard, inheritedThroughRoleTransfer } from '../panel-bridge.js'
 
 const now = Date.now()
 const iso = delta => new Date(now + delta).toISOString()
@@ -21,6 +21,23 @@ test('directory is complete beyond the actor preview, names current owners, and 
   assert.ok(data.directory.leases.some(row => row.sessionId === 's24' && row.name === 'User rename' && row.role === 'role24'))
   assert.deepEqual(data.directory.advisors, [{ sessionId: 'retired', name: 'Retired now' }, { sessionId: 'no-role', name: 'Fallback no-role' }])
   assert.ok(!data.directory.leases.some(row => row.role === 'expiredRole'))
+})
+
+test('an advisor already handed over through the old role flow is not offered again', () => {
+  const events = [
+    { kind: 'advisor-mode', id: 'retire', advisor: true, from: { sid: 'old', name: 'Old' } },
+    { kind: 'claim', id: 'takeover', role: '主控', consult_from: 'old', from: { sid: 'new', name: 'New' }, lease_until: iso(-1000) },
+  ]
+  const state = { advisors: new Set(['old']), modeChanges: new Map([['old', [{ at: 0, advisor: true }]]]),
+    positions: new Map(events.map((event, at) => [event.id, at])), roles: new Map(), posts: new Map(), acks: new Map(), superseded: new Map() }
+  assert.equal(inheritedThroughRoleTransfer(events, state, 'old'), true)
+  assert.deepEqual(projectBoard(events, state, { old: { title: '主控-五代' }, new: { title: '主控-六代' } }, {}).directory.advisors,
+    [{ sessionId: 'old', name: '主控-五代', succeeded: true }])
+  // A later retirement is a new interval: the earlier successor does not block it.
+  const later = { kind: 'advisor-mode', id: 'again', advisor: true, from: { sid: 'old', name: 'Old' } }
+  assert.equal(inheritedThroughRoleTransfer([...events, later], { ...state, positions: new Map([...state.positions, [later.id, 2]]), modeChanges: new Map([['old', [{ at: 0, advisor: true }, { at: 2, advisor: true }]]]) }, 'old'), false)
+  // A plain claim by a new holder never had a predecessor handoff.
+  assert.equal(inheritedThroughRoleTransfer([events[0], { ...events[1], consult_from: undefined }], state, 'old'), false)
 })
 
 test('a stale alias cannot keep a completed named request open or close it with the wrong receipt', () => {

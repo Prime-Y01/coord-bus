@@ -48,6 +48,16 @@ export function transferCandidates(events, state, now = Date.now()) {
   return candidates.sort((a, b) => rank[a.kind] - rank[b.kind] || Date.parse(b.claim.ts) - Date.parse(a.claim.ts))
 }
 
+// The old role-handoff flow recorded the predecessor on the successor's claim.
+// Such a transfer already handed work over, even if its lease later expired or
+// was released. Only claims from the advisor's current retirement interval count.
+export function inheritedThroughRoleTransfer(events, state, advisorId) {
+  const retirement = state.modeChanges?.get(advisorId)?.at(-1)?.at
+  if (!Number.isFinite(retirement)) return false
+  return events.some(event => event.kind === 'claim' && event.consult_from === advisorId
+    && Boolean(event.from?.sid) && (state.positions?.get(event.id) ?? -1) >= retirement)
+}
+
 // One evidence rule for the sidebar and the generated Markdown. Never infer a
 // reply merely because the same two sessions chatted later or reused a topic.
 export function buildResponseResolver(events, state, sessions = {}, names = {}) {
@@ -178,7 +188,9 @@ export function projectBoard(events, state, sessions, names, corrupt = 0) {
     advisors: [...(state.advisors || [])].map(sessionId => {
       const retirement = state.modeChanges?.get(sessionId)?.at(-1)?.at
       const thread = state.consultsBySession?.get(sessionId)?.find(({ request }) => request.succession === true && request.to === sessionId && state.positions?.get(request.id) >= retirement)
-      return { sessionId, name: currentName(sessionId, modeNames.get(sessionId)), ...(thread ? { successorId: thread.request.from.sid } : {}) }
+      return { sessionId, name: currentName(sessionId, modeNames.get(sessionId)),
+        ...(thread ? { successorId: thread.request.from.sid } : {}),
+        ...(inheritedThroughRoleTransfer(events, state, sessionId) ? { succeeded: true } : {}) }
     }),
   }
   return { actions: page(actions), decisions: page(decisions), requests: { ...page(requests), summary }, actors: page(roster), roles, directory, corrupt, at: new Date(now).toISOString() }

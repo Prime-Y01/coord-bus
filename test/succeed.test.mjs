@@ -26,7 +26,8 @@ async function setup(t) {
   const mode = (action,id='old') => call('advisor',{sessionId:id,action,confirmed:true})
   const digest = async id => (await hooks.get('agent/pre-step')({agent:all.get(id),messages:[]},async()=>({kind:'enter',messages:[]}))).messages.map(m=>m.content[0].text).join('\n')
   const answer = (ref,text,to='new',sid='old') => tools.get('coord_post').execute({kind:'reply',ref,to,text},{agent:all.get(sid)})
-  return { all, svc, mode, succeed, answer, digest, reload, routes }
+  const run = (sid, name, args) => tools.get('coord_' + name).execute(args, { agent: all.get(sid) })
+  return { all, svc, mode, succeed, answer, digest, reload, routes, run, request: call }
 }
 
 test('roleless advisor succession persists blank main, is idempotent across reload and wakes successor exactly once', async t => {
@@ -56,4 +57,25 @@ test('session succession refuses bad sources and destinations, preserves pending
   const pending=await (await b.succeed()).json(); assert.equal(pending.continuation,'pending'); a.followup=fn
   const retry=await (await b.succeed()).json(); assert.equal(retry.requestId,pending.requestId); assert.equal(retry.continuation,'awaiting-reply')
   await b.mode('resume'); await assert.rejects(b.answer(retry.requestId,'stale'))
+})
+
+test('an advisor whose work was already handed over by the old role flow is not succeeded a second time', async t => {
+  const b = await setup(t)
+  await b.run('old', 'claim', { role: '主控', task: '负责总控' })
+  assert.equal((await b.mode('retire')).status, 200)
+  const before = await (await b.routes.get('/api/coord-bus/board').fetch()).json()
+  assert.equal(before.directory.advisors.find(row => row.sessionId === 'old').succeeded, undefined)
+  const candidate = before.roles.find(row => row.role === '主控')
+  assert.equal(candidate.kind, 'advisor')
+  const transferred = await b.request('takeover', { sessionId: 'new', role: '主控', expectedClaimId: candidate.claimId, confirmed: true, continueWork: true, consultAdvisor: true })
+  assert.equal(transferred.status, 200)
+  const after = await (await b.routes.get('/api/coord-bus/board').fetch()).json()
+  assert.equal(after.directory.advisors.find(row => row.sessionId === 'old').succeeded, true)
+  assert.match(await b.digest('old'), /私下回复一次/)
+  for (const receiver of ['new', 'other']) {
+    const response = await b.succeed(receiver, 'old')
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).code, 'already_succeeded')
+  }
+  assert.doesNotMatch(await b.digest('old'), /请概括各项目目标/)
 })

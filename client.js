@@ -414,7 +414,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('scroll', position, true)
         }
       }, [anchor])
-      const advisors = (snapshot?.directory?.advisors || []).filter(row => row.sessionId !== sessionId && (!row.successorId || row.successorId === sessionId))
+      const advisors = (snapshot?.directory?.advisors || []).filter(row => row.sessionId !== sessionId && !row.succeeded && (!row.successorId || row.successorId === sessionId))
       function navigate(event) {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
         const buttons = Array.from(picker.current.querySelectorAll('button:not(:disabled)'))
