@@ -22,6 +22,15 @@
       },
       "versions": [
         {
+          "version": "0.14.1",
+          "publishTimestamp": 1798174566,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Prime-Y01/coord-bus",
+            "commit": "adb4162e34f442e98c0ad5741f0458a6a1cec891"
+          }
+        },
+        {
           "version": "0.14.0",
           "publishTimestamp": 1798038780,
           "source": {
