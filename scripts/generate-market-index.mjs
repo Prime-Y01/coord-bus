@@ -25,7 +25,7 @@ const versions = refs.map(ref => {
   }
 })
 
-const title = { en: 'Coordination bus', zh: '协调板' }
+const title = { en: 'DSH Session Coordination Plugin', zh: 'DSH会话联合插件' }
 const index = { format: 1, title, plugins: [{ name, title,
   description: { en: 'Messages, receipts and role handoffs between DSH sessions.', zh: '让 DSH 会话互发消息、回执和交接角色。' },
   author: 'Prime-Y01', homepage: repository, repository: { url: repository }, versions,

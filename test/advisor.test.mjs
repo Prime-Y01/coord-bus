@@ -85,7 +85,7 @@ test('advisor mode survives retention and reload, suppresses routing and writes 
   await b.reload()
   assert.deepEqual(await b.status(), { sessionId: 'worker', name: 'Reviewer', advisor: true, roles: [] })
   assert.match(b.prompt('worker'), /顾问模式/)
-  assert.match(b.prompt('other'), /协调板·公约/)
+  assert.match(b.prompt('other'), /DSH会话联合插件·公约/)
   assert.equal(await b.digest('worker'), '')
   const chat = await b.run('other', 'post', { to: 'Reviewer', text: 'private' })
   assert.match(chat, /咨询请求/)

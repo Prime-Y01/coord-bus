@@ -1,4 +1,4 @@
-name: Publish coordination bus
+name: Publish DSH Session Coordination Plugin
 on:
   push:
     branches: [main]

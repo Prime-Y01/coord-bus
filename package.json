@@ -1,8 +1,8 @@
 {
   "name": "@local/coord-bus",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "private": true,
-  "description": "Session coordination tools and a read-only coordination board in the DSH sidebar.",
+  "description": "DSH Session Coordination Plugin for messaging, role leases and handoffs between sessions in one DSH profile.",
   "type": "module",
   "exports": {
     ".": "./index.js",

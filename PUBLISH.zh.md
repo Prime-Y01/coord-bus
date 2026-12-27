@@ -1,8 +1,8 @@
-# 发布协调板
+# 发布DSH会话联合插件
 
 把功能、测试与 `package.json` 的版本提升放在同一批变更，通过审核后合入 `main`。仅接受递增的正式版本 `X.Y.Z`。不要预先手工创建 Release、上传附件或覆盖已有标签。一次发一个版本，等上次流程结束再发下一版。
 
-GitHub Actions 的 **Publish coordination bus** 将先运行回归测试，通过后才创建源码标签 `vX.Y.Z`，在草稿 Release 中上传并逐字节核验两个相同的安装包，然后正式发布并提交 DSH 的 `index.json`。现有索引中的历史版本保留。官网固定下载地址无需随版本修改：
+GitHub Actions 的 **Publish DSH Session Coordination Plugin** 将先运行回归测试，通过后才创建源码标签 `vX.Y.Z`，在草稿 Release 中上传并逐字节核验两个相同的安装包，然后正式发布并提交 DSH 的 `index.json`。现有索引中的历史版本保留。官网固定下载地址无需随版本修改：
 
 - 最新稳定包：`https://github.com/Prime-Y01/coord-bus/releases/latest/download/local-coord-bus.tgz`
 - 指定版本：`https://github.com/Prime-Y01/coord-bus/releases/download/vX.Y.Z/local-coord-bus-X.Y.Z.tgz`

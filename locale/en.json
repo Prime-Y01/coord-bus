@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Coordination bus",
+    "title": "DSH Session Coordination Plugin",
     "description": "Coordinate main chats in this DSH profile without relaying messages by hand. Take over a chat to ask its advisor for a handoff and continue its work. Manage role leases separately: creating, renewing, releasing or taking a lease changes who receives messages for that role, not who continues the previous holder’s work. Advisors answer direct questions and chat without taking work assignments. The sidebar board shows current decisions, requests, active leases and advisors. Private handoff and consultation text is not published on the board."
   }
 }

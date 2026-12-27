@@ -50,5 +50,5 @@ test('manual shift never delivers old role mail, cards or task; same-second subs
   const moved=await(await b.mutate('B','takeover',{expectedClaimId:cur.claimId})).json();assert.equal(moved.leases[0].holderId,'B')
   await b.run('C','post',{to:'@评审',kind:'ask',text:'new message'})
   await b.mutate('B','renew',{expectedClaimId:moved.leases[0].claimId}); await b.run('B','claim',{role:'评审',leaseHours:3})
-  const inbox=await b.digest('B'); assert.match(inbox,/new message/);assert.doesNotMatch(inbox,/prior message|old card|previous duty|【协调板·交接】|【顾问咨询/)
+  const inbox=await b.digest('B'); assert.match(inbox,/new message/);assert.doesNotMatch(inbox,/prior message|old card|previous duty|【DSH会话联合插件·交接】|【顾问咨询/)
 })

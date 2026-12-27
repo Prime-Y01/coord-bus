@@ -22,7 +22,7 @@ npm pack --ignore-scripts --pack-destination "$out"
 cp "$out/$pkg" "$out/local-coord-bus.tgz"
 sum=$(sha256sum "$out/$pkg" | cut -d' ' -f1)
 if ! gh release view "$tag" --json isDraft >/dev/null 2>&1; then
-  gh release create "$tag" --verify-tag --draft --title "协调板 $tag" --generate-notes
+  gh release create "$tag" --verify-tag --draft --title "DSH会话联合插件 $tag" --generate-notes
 fi
 for file in "$pkg" local-coord-bus.tgz; do
   stored=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name == \"$file\") | .digest")
