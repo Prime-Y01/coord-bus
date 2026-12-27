@@ -1,15 +1,15 @@
 {
   "format": 1,
   "title": {
-    "en": "Coordination bus",
-    "zh": "协调板"
+    "en": "DSH Session Coordination Plugin",
+    "zh": "DSH会话联合插件"
   },
   "plugins": [
     {
       "name": "@local/coord-bus",
       "title": {
-        "en": "Coordination bus",
-        "zh": "协调板"
+        "en": "DSH Session Coordination Plugin",
+        "zh": "DSH会话联合插件"
       },
       "description": {
         "en": "Messages, receipts and role handoffs between DSH sessions.",
@@ -21,6 +21,15 @@
         "url": "https://github.com/Prime-Y01/coord-bus"
       },
       "versions": [
+        {
+          "version": "0.14.2",
+          "publishTimestamp": 1798330254,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Prime-Y01/coord-bus",
+            "commit": "52d11a5cb60ad4bcae0414bde7df2f99a0720986"
+          }
+        },
         {
           "version": "0.14.1",
           "publishTimestamp": 1798174566,
