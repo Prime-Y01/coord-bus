@@ -68,7 +68,7 @@ test('character budget limits the complete digest and leaves unlisted posts pend
     id: `post${index}${'x'.repeat(55)}`, offset: -index * 1000,
     topic: 't'.repeat(100), text: 'm'.repeat(200), from: { sid: 'sender', name: 's'.repeat(100) },
   })))
-  const first = (await board.digest()).split('\n\n').find(block => block.startsWith('【DSH会话联合插件】'))
+  const first = (await board.digest()).split('\n\n').find(block => block.startsWith('【协调板】'))
   assert.ok(first)
   const shown = listedIds(first)
   assert.ok(first.length <= 720)

@@ -63,7 +63,7 @@ async function openBoard(t) {
 
 test('same-second release and takeover deliver the latest complete card once', async t => {
   const board = await openBoard(t)
-  const heading = /【DSH会话联合插件·交接】/g
+  const heading = /【协调板·交接】/g
   const redline = '保'.repeat(239) + '尾'
   await board.claim('writer', { handoff: { done: 'old-card' } })
   assert.doesNotMatch(await board.digest('writer'), heading)

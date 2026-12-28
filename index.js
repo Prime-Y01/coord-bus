@@ -469,7 +469,7 @@ function withLock(body) {
         continue
       }
       if (Date.now() - started > LOCK_WAIT_MS) {
-        throw new Error(`DSH会话联合插件写入被占用超过 ${Math.round(LOCK_WAIT_MS / 1000)}s（锁文件 ${LOCK_FILE}），请稍后重试`)
+        throw new Error(`协调板写入被占用超过 ${Math.round(LOCK_WAIT_MS / 1000)}s（锁文件 ${LOCK_FILE}），请稍后重试`)
       }
       sleepSync(25)
     }
@@ -705,7 +705,7 @@ function renderHandoffCard(card) {
     ['活状态', card.handoff?.live],
   ].filter(([, value]) => typeof value === 'string' && value !== '')
   const who = card.from?.name ?? '未知'
-  const lines = [`【DSH会话联合插件·交接】角色「${card.role}」由 ${who} 于 ${ago(card.ts)} 交接`]
+  const lines = [`【协调板·交接】角色「${card.role}」由 ${who} 于 ${ago(card.ts)} 交接`]
   for (const [label, value] of fields) lines.push(`· ${label}：${clip(value, MAX_HANDOFF_FIELD)}`)
   lines.push('这些是上一任留下的在途状态；按它继续，别重头再问一遍。')
   return lines.join('\n')
@@ -811,12 +811,12 @@ function byRecency(a, b) {
 
 /** Render the bounded digest and return exactly the posts it lists. */
 function renderDigest(hot, cold, corrupt) {
-  const lines = hot.length ? [`【DSH会话联合插件】${hot.length} 条近期未读`] : []
+  const lines = hot.length ? [`【协调板】${hot.length} 条近期未读`] : []
   const tail = []
   if (cold.length) {
     const stale = cold.filter(post => staleDays(post) > 0).length
     const note = stale ? `，其中 ${stale} 条已挂超过 ${STALE_DAYS} 天` : ''
-    tail.push(`【DSH会话联合插件】有 ${cold.length} 条超过 ${HOT_HOURS}h 的旧未读${note}，用 coord_read(since=0) 查看`)
+    tail.push(`【协调板】有 ${cold.length} 条超过 ${HOT_HOURS}h 的旧未读${note}，用 coord_read(since=0) 查看`)
   }
   if (corrupt > 0) tail.push(`注意：日志有 ${corrupt} 行损坏或半行，已跳过。`)
   if (hot.length) tail.push('全文用 coord_read 拉；处理完请 coord_ack(id, "done")。')
@@ -866,7 +866,7 @@ function renderOverdue(state, me, cursor) {
   if (items.length === 0) return null
   items.sort((a, b) => b.overdueHours - a.overdueHours)
   const page = items.slice(0, 3)
-  const lines = [`【DSH会话联合插件·超期】你发出的 ${items.length} 条提问已过期限，尚未收齐可关联的答复或完成回执`]
+  const lines = [`【协调板·超期】你发出的 ${items.length} 条提问已过期限，尚未收齐可关联的答复或完成回执`]
   for (const { post, overdueHours } of page) {
     const targets = Array.isArray(post.to) ? post.to.join(',') : String(post.to)
     lines.push(`· [${post.id}] → ${clip(targets, 20)} · 超期 ${Math.floor(overdueHours)}h：${clip(post.text, DIGEST_LINE_CHARS)}`)
@@ -898,7 +898,7 @@ function renderAckReports(state, me, cursor) {
   if (fresh.length === 0) return null
   fresh.sort((a, b) => String(b.ack.ts ?? '').localeCompare(String(a.ack.ts ?? '')))
   const page = fresh.slice(0, DIGEST_MAX_LINES)
-  const lines = [`【DSH会话联合插件·回执】你发出的消息有 ${fresh.length} 条被回执`]
+  const lines = [`【协调板·回执】你发出的消息有 ${fresh.length} 条被回执`]
   for (const { post, ack } of page) {
     const who = ack.from?.name ?? '未知'
     const status = ACK_STATUS[ack.status] ?? ack.status
@@ -929,7 +929,7 @@ function renderRoster(state, me, sessions) {
       || Date.parse(record?.seen ?? '') >= staleCut)
     .sort((a, b) => String(b[1]?.seen ?? '').localeCompare(String(a[1]?.seen ?? '')))
     .slice(0, ROSTER_MAX)
-  const rows = [`【DSH会话联合插件·名录】活跃 ${shown.length} / 共 ${all.length} 个会话；我的显示名：${me.name}`]
+  const rows = [`【协调板·名录】活跃 ${shown.length} / 共 ${all.length} 个会话；我的显示名：${me.name}`]
   for (const [sid, record] of shown) {
     const self = sid === me.sid ? '（我）' : ''
     const held = liveLeases.filter(claim => claim.from?.sid === sid).map(claim => claim.role)
@@ -1092,7 +1092,7 @@ function writeBoard() {
       }
     }, 0)
     const lines = [
-      '# DSH会话联合插件',
+      '# 协调板',
       '',
       '> 由 coord-bus 自动生成，只读。机器读 `log/*.jsonl`，人看这一页；改这一页不会影响任何会话。',
       `> 更新于 ${isoLocal(new Date())} · 事件 ${events.length} 条 · 日志 ${Math.round(bytes / 1024)}KB`,
@@ -1381,7 +1381,7 @@ function wakeTaskRecipient(event) {
     if (!routedTo(state, event, me)) return `目标当前无法接收这条消息。${pending}`
     agent.followup({
       id: crypto.randomUUID(), role: 'user', source: { kind: 'coord-bus' },
-      content: [{ type: 'text', text: `DSH会话联合插件收到会话「${clip(event.from.name, 80)}」派发的任务 [${event.id}]。用 coord_read(id="${event.id}") 查看任务及其当前状态，在现有权限和用户授权范围内处理，完成后回执。` }],
+      content: [{ type: 'text', text: `协调板收到会话「${clip(event.from.name, 80)}」派发的任务 [${event.id}]。用 coord_read(id="${event.id}") 查看任务及其当前状态，在现有权限和用户授权范围内处理，完成后回执。` }],
     })
     return wasRunning
       ? '已为接收会话排入后续一轮，当前任务继续运行。'
@@ -2075,7 +2075,7 @@ function registerOwnerTakeover(ctx) {
           if (await exactMainAgent(handoffHost, sessionId) !== agent) return reply(409, { error: '接手会话已变更，请重新选择。' })
           result = transferRole(agent, role, expectedClaimId, input.consultAdvisor)
         } catch {
-          return reply(503, { error: '无法确认写入结果，请刷新DSH会话联合插件核对后再试。' })
+          return reply(503, { error: '无法确认写入结果，请刷新协调板核对后再试。' })
         }
         if (result.error) return reply(409, result)
         const continuation = input.consultAdvisor ? await advanceTransfer(handoffHost, result.claimId)
@@ -2520,7 +2520,7 @@ export function apply(ctx) {
     order: 6000,
     interpolate: false,
     text: ({ agent } = {}) => childOrigin(agent?.session?.header) ? '' : fold(readLog().events).advisors.has(agent?.session?.id) ? ADVISOR_NOTICE : [
-      '【DSH会话联合插件·公约】本 profile 的会话共用同一个DSH会话联合插件实例，每个会话都要遵守：',
+      '【协调板·公约】本 profile 的会话共用一块协调板，每个会话都要遵守：',
       `1 收：未读由插件自动投递（最多 ${DIGEST_MAX_LINES} 条、只含近 ${HOT_HOURS} 小时），不要轮询、不要全量读取。`,
       '2 发：coord_post；to=某个会话名就是私聊，只有它看得到，定向提问和决策会请求对方启动或排队。`*` 和 `#主题` 是公开的、不自动唤醒。',
       '与退休顾问私聊：单独点名其确切 ID 或唯一完整标题，普通 notify/ask 自动转为私聊，也可用 kind="consult" 请教经验；不派工、不列待办、无需回执。',
@@ -2529,7 +2529,7 @@ export function apply(ctx) {
       '3b 结论：定了事就用 coord_post(kind="decision", key="主题键", text="结论")；同 key 的新结论自动让旧的失效。要动手先 coord_read(state=true) 看当前真值，别按旧假设干。',
       '4 名：显示名取用户在 DSH 里给会话起的标题；`@角色` 送给当前持有该角色的会话。',
       `5 责：从用户发给本会话的话判断自己负责什么，用 coord_claim(role, task="一句分工") 声明分工。换班时用 handoff 留卡并设 release=true；新会话按用户指定的角色认领后自动收卡。`,
-      `6 纪：协调内容只走DSH会话联合插件（数据在 ${DATA_DIR}），不写进会话日志、不改 COORD.md、不整篇转述历史。`,
+      `6 纪：协调内容只走协调板（数据在 ${DATA_DIR}），不写进会话日志、不改 COORD.md、不整篇转述历史。`,
     ].join('\n'),
   })
 

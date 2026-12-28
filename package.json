@@ -1,6 +1,6 @@
 {
   "name": "@local/coord-bus",
-  "version": "0.14.2",
+  "version": "0.14.3",
   "private": true,
   "description": "DSH Session Coordination Plugin for messaging, role leases and handoffs between sessions in one DSH profile.",
   "type": "module",
